@@ -16,7 +16,7 @@ repos:
   - id: google-calendar-move-to-date-test
     name: google-calendar-move-to-date-test
     language: script
-    files: 'extensions/google_calendar_workflow/js/.*'
+    files: 'extensions/archive/google_calendar_workflow/js/.*'
     entry: scripts/google_calendar_move_to_date_test.sh
   # Format staged JavaScript; style lives in .prettierrc.json and vendored libraries in .prettierignore.
   - additional_dependencies:

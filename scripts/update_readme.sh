@@ -12,7 +12,9 @@ describe_manifests() {
 # Generate readme for extensions.
 cd "extensions"
 echo -e "## Extensions\n" > "README.md"
-echo -e "$(find . -iname "manifest.json" | describe_manifests)" >> "README.md"
+echo -e "$(find . -path "./archive" -prune -o -iname "manifest.json" -print | describe_manifests)" >> "README.md"
+echo -e "\n## Archived extensions\n" >> "README.md"
+echo -e "$(find "archive" -iname "manifest.json" | describe_manifests)" >> "README.md"
 cd "${root}"
 
 # Generate main readme.
