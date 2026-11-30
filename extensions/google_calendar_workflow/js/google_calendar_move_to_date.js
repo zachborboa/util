@@ -46,9 +46,6 @@ class GoogleCalendarWorkflow {
     // Maximum number of events to keep in a cell.
     #DEFAULT_MAX_EVENTS_PER_CELL = 14;
 
-    // Oldest available cell date that has been found and should be used.
-    topCellDate;
-
     editEventTimeout = -1;
 
     // List of recent characters pressed.
@@ -262,15 +259,6 @@ class GoogleCalendarWorkflow {
                     cell = [rowIndex, cellIndex];
                 }
 
-                // Determine if current top cell should be cleared now that it has the maximum number of events per
-                // cell.
-                if (this.topCellDate !== undefined && cellEventsFound === this.options.maxEventsPerCell) {
-                    var cellDate = this.getCellDate(cell);
-                    if (cellDate === this.topCellDate) {
-                        this.topCellDate = undefined;
-                    }
-                }
-
                 if (cellEventsFound < this.options.maxEventsPerCell) {
                     topCell = cell;
                     this.debug && console.groupEnd();
@@ -295,24 +283,10 @@ class GoogleCalendarWorkflow {
             this.debug && console.log('max events per cell is manual so using current move to date');
             topCellDate = this.getCurrentMoveToDate();
         } else {
-            // Calculate if cell date is older than the current top cell date only when a top cell is found.
+            // Use the top cell's date only when a top cell is found.
             var topCell = this.findTopCell(calendarGridRows);
             if (topCell !== undefined) {
-                var cellDate = this.getCellDate(topCell);
-                if (this.topCellDate === undefined) {
-                    this.debug && console.log('using newly calculated cellDate:', cellDate);
-                    topCellDate = cellDate;
-                } else {
-                    this.debug &&
-                        console.log('comparing cellDate "%s" to current topCellDate "%s"', cellDate, this.topCellDate);
-                    if (this._getDateComparisonObject(cellDate) < this._getDateComparisonObject(this.topCellDate)) {
-                        this.debug && console.log('updating current topCellDate');
-                        topCellDate = cellDate;
-                    } else {
-                        this.debug && console.log('keeping current topCellDate');
-                        topCellDate = this.topCellDate;
-                    }
-                }
+                topCellDate = this.getCellDate(topCell);
             }
         }
 
@@ -482,11 +456,6 @@ class GoogleCalendarWorkflow {
         this.debug && console.groupEnd();
 
         return newCalendarEventTitle;
-    }
-
-    clearTopCellDate() {
-        this.debug && console.info('clearTopCellDate');
-        this.topCellDate = undefined;
     }
 
     getCellDateMatchString(cell) {
@@ -1846,7 +1815,6 @@ class GoogleCalendarWorkflow {
         this.debug && console.group('updateMaxEventsPerCell');
         this.debug && console.log('maxEventsPerCell:', maxEventsPerCell);
         this.setOption('maxEventsPerCell', maxEventsPerCell);
-        this.clearTopCellDate();
         this.updateMoveToDate();
         this.debug && console.groupEnd();
     }
@@ -2263,10 +2231,6 @@ class GoogleCalendarWorkflow {
         customViewSwitcherContainer.appendChild(switchToFourWeeks);
         this.debug && console.log('customViewSwitcherContainer:', customViewSwitcherContainer);
         document.body.appendChild(customViewSwitcherContainer);
-    }
-
-    _getDateComparisonObject(date) {
-        return new Date(date).getTime();
     }
 }
 
