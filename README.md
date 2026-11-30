@@ -10,6 +10,10 @@ Always-on base extension.
 
 Run JavaScript in the armed browser tab from a terminal, through a local server. Keep it off except while debugging.
 
+### Google Calendar Workflow
+
+Allows one to keep a list of things to do, prioritize that list, and execute on it in Google Calendar.
+
 ## Archived extensions
 
 ### Always Paste
@@ -35,10 +39,6 @@ Provides quick icon access to your Chrome downloads.
 ### Extensions Button
 
 Provides quick icon access to your Chrome extensions and display how many tabs are open.
-
-### Google Calendar Workflow
-
-Allows one to keep a list of things to do, prioritize that list, and execute on it in Google Calendar.
 
 ### Google Docs Fixes
 
