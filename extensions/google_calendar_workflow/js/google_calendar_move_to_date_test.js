@@ -659,8 +659,8 @@ topCellDate = worflow.getTopCellDate([
     [[], [], [], [], [], [], []],
     [[], [], [], [], [], [], []],
 ]);
-// top cell date should not change (should be the originally calculated top cell date)
-allTestsPass = allTestsPass && topCellDate === 'Oct 21, 2019';
+// top cell date should be recalculated from the newer dates rather than kept from the earlier call
+allTestsPass = allTestsPass && topCellDate === 'Nov 21, 2019';
 
 // load older calendar dates
 worflow.options.cellDates = TEST_OLDER_CELL_DATES;
