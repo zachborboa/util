@@ -5,7 +5,10 @@ function openClicksInBackgroundTabs(linkSelector) {
         const link = event.target.closest(linkSelector);
 
         // Leave every other click to the browser: a modified or middle click already picks its own tab.
+        // Skip a scripted click too, so a page can't open tabs past the popup blocker's need for a real click.
         if (link === null) {
+            return;
+        } else if (!event.isTrusted) {
             return;
         } else if (event.defaultPrevented) {
             return;
