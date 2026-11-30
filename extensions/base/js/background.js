@@ -1,3 +1,5 @@
+importScripts('open_clicks_in_background_tabs__background.js');
+
 // Pin tabs on these sites; match pattern syntax: https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns
 const AUTO_PIN_URL_PATTERNS = ['https://calendar.google.com/*', 'https://mail.google.com/*'];
 
