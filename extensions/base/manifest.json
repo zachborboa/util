@@ -20,6 +20,7 @@
         "css/copy_link__style_gmail.css"
       ],
       "js": [
+        "js/copy_link__content_script.js",
         "js/copy_link__content_script_gmail.js"
       ],
       "matches": [
@@ -29,6 +30,7 @@
     },
     {
       "js": [
+        "js/copy_link__content_script.js",
         "js/copy_link__content_script_docs.js"
       ],
       "matches": [
