@@ -16,6 +16,27 @@
       ]
     },
     {
+      "css": [
+        "css/copy_link__style_gmail.css"
+      ],
+      "js": [
+        "js/copy_link__content_script_gmail.js"
+      ],
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "js": [
+        "js/copy_link__content_script_docs.js"
+      ],
+      "matches": [
+        "https://docs.google.com/*"
+      ],
+      "run_at": "document_start"
+    },
+    {
       "js": [
         "js/content_script_github_pull_commit_range.js"
       ],

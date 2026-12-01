@@ -5,6 +5,7 @@ Always-on base extension.
 - Auto-pin Gmail and Google Calendar tabs.
 - Open chosen links in a background tab on a plain click, as Cmd(⌘) + click would, so focus stays on the page; each site's rule file names the links.
 - Make Gmail suck less: restore the older, denser styling, show email bodies in a fixed-width font, and hide nags and AI Overview.
+- Show a link box at the top of an open Gmail thread or Google Doc that copies the subject or title in bold plus its link in one click; double-click hides the box for a minute.
 - Open the pull request itself when a GitHub commit-range link (`/pull/<number>/changes/<sha>..<sha>`) points at commits a force-push rewrote away.
 - Add an LGTM button beside Submit review on a GitHub pull request's changes page that approves with an `LGTM` comment in one click.
 - Add a Done merged button to GitHub's notifications page that marks every merged pull request's notification on the page as done in one click.

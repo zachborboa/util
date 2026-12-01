@@ -1,0 +1,23 @@
+// All emails:
+//   [role="list"] {
+//     background-color: blue;
+//   }
+//
+// Expanded emails:
+//   [role="list"] [aria-expanded] {
+//       background-color: green;
+//   }
+//
+// Expanded email with focus:
+//   [role="list"] [aria-expanded]:focus-within {
+//   }
+
+// Highlight the email within email thread when focus is within one of the
+// emails.
+// [role="list"] [aria-expanded]:focus-within {
+//     background: #d3e3fd;
+// }
+
+.__gmail-email-url__closest {
+    outline: 3px solid #999;
+}
