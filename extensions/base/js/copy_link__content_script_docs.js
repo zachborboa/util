@@ -121,22 +121,52 @@ function main() {
     DEBUG && console.groupEnd();
 }
 
+// Keep a heading's anchor only while the cursor sits on one of these styles, so
+// a Title, Subtitle or body-text line copies the plain document link.
+var LINKABLE_HEADING_STYLES = ['Heading 1', 'Heading 2', 'Heading 3'];
+
+// Read the cursor line's style from the toolbar's Styles dropdown, since the
+// "#heading=" anchor looks the same for every style.
+function isCursorOnLinkableHeading() {
+    var styleSelect = document.querySelector('#headingStyleSelect');
+    if (styleSelect === null) {
+        return false;
+    }
+
+    return LINKABLE_HEADING_STYLES.includes(styleSelect.innerText.trim());
+}
+
+// Keep a bookmark's or a linkable heading's anchor, since landing on it is the
+// point of that link. Drop any other: Docs rewrites it as the cursor moves.
+function isAnchorWorthKeeping() {
+    var anchor = window.location.hash;
+    if (anchor.startsWith('#bookmark=')) {
+        return true;
+    } else if (anchor.startsWith('#heading=')) {
+        return isCursorOnLinkableHeading();
+    } else {
+        return false;
+    }
+}
+
 function getPageUrl() {
     DEBUG && console.info(EXT_LOG_PREFIX + 'getPageUrl');
 
-    var pageUrl =
+    var documentUrl =
         window.location.protocol + // "https:"
         '//' + // "//"
         window.location.hostname + // "docs.google.com"
         window.location.pathname + // "/document/d/123/edit"
-        window.location.hash + // "#heading=h.456"
         '';
-    // DEBUG && console.info(EXT_LOG_PREFIX + 'pageUrl:', pageUrl);
 
-    // Remove "edit" from "/edit" suffix.
-    if (window.location.hash === '' && pageUrl.endsWith('/edit')) {
-        pageUrl = pageUrl.substring(0, pageUrl.length - '/edit'.length) + '/';
-        // DEBUG && console.info(EXT_LOG_PREFIX + 'pageUrl:', pageUrl);
+    var pageUrl;
+    if (isAnchorWorthKeeping()) {
+        pageUrl = documentUrl + window.location.hash;
+    } else if (documentUrl.endsWith('/edit')) {
+        // Remove "edit" from "/edit" suffix.
+        pageUrl = documentUrl.substring(0, documentUrl.length - '/edit'.length) + '/';
+    } else {
+        pageUrl = documentUrl;
     }
 
     DEBUG && console.info(EXT_LOG_PREFIX + 'pageUrl:', pageUrl);
