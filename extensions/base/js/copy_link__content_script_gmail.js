@@ -6,10 +6,18 @@ DEBUG && console.info(EXT_LOG_PREFIX + 'gmail included');
 
 var emailUrlInput;
 
-function copyRichTextToClipboard(richText) {
+// Escape the characters HTML treats as markup, so a title like "Q&A <draft>"
+// pastes as written.
+function escapeHtml(text) {
+    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+// Put both forms on the clipboard: rich text for editors that take it, plain
+// text with no tags for fields that don't.
+function copyToClipboard(clipboardContents) {
     function listener(event) {
-        event.clipboardData.setData('text/html', richText);
-        event.clipboardData.setData('text/plain', richText);
+        event.clipboardData.setData('text/html', clipboardContents.html);
+        event.clipboardData.setData('text/plain', clipboardContents.plainText);
         event.preventDefault();
     }
 
@@ -18,8 +26,8 @@ function copyRichTextToClipboard(richText) {
     document.removeEventListener('copy', listener);
 }
 
-function getRichText() {
-    DEBUG && console.info(EXT_LOG_PREFIX + 'getRichText');
+function getClipboardContents() {
+    DEBUG && console.info(EXT_LOG_PREFIX + 'getClipboardContents');
 
     var emailSubject = document.querySelector('.hP').innerText;
     var emailUrl = emailUrlInput ? emailUrlInput.value : '';
@@ -89,20 +97,20 @@ function getRichText() {
     DEBUG && console.log('emailDateFormatted:', emailDateFormatted);
 
     // Copy permalink to email with bolded subject line by copying richtext to
-    // clipboard (instead of just plaintext):
+    // clipboard (alongside plaintext):
     //   <strong>Email Subject Here</strong>
     //   https://mail.google.com/mail/u/0/#inbox/abc1234567890
-    var richText = '<b>' + emailSubject + '</b> (' + emailDateFormatted + ')<br />' + '\n' + emailUrl + '';
+    var richText = '<b>' + escapeHtml(emailSubject) + '</b> (' + emailDateFormatted + ')<br />' + '\n' + emailUrl + '';
+    var plainText = emailSubject + ' (' + emailDateFormatted + ')' + '\n' + emailUrl + '';
     // DEBUG && console.log(richText);
 
-    return richText;
+    return { html: richText, plainText: plainText };
 }
 
 function handleClickAndFocus() {
     DEBUG && console.group(EXT_LOG_PREFIX + 'handleClickAndFocus');
 
-    var richText = getRichText();
-    copyRichTextToClipboard(richText);
+    copyToClipboard(getClipboardContents());
 
     if (emailUrlInput) {
         emailUrlInput.select();
