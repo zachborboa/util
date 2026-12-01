@@ -5,6 +5,11 @@ const EXT_LOG_PREFIX = 'Email Url :: ';
 DEBUG && console.info(EXT_LOG_PREFIX + 'docs included');
 
 var emailUrlInput;
+var anchorDebugField;
+
+// Re-check the cursor's line often enough that the box reads current by the time
+// a person glances at it after moving the cursor.
+var REFRESH_INTERVAL_MS = 500;
 
 function copyRichTextToClipboard(richText) {
     function listener(event) {
@@ -68,6 +73,26 @@ function updateEmailUrlInputValue() {
     } else {
         DEBUG && console.warn(EXT_LOG_PREFIX + 'input not ready');
     }
+
+    if (DEBUG) {
+        anchorDebugField.textContent = describeAnchorDecision();
+    }
+}
+
+// Rewrite the box only when the copy would change, so a refresh never clears a
+// selection the person is making in it.
+function refreshEmailUrlInputValue() {
+    var pageUrl = getPageUrl();
+    if (emailUrlInput.value !== pageUrl) {
+        emailUrlInput.value = pageUrl;
+    }
+
+    if (DEBUG) {
+        var anchorDecision = describeAnchorDecision();
+        if (anchorDebugField.textContent !== anchorDecision) {
+            anchorDebugField.textContent = anchorDecision;
+        }
+    }
 }
 
 function main() {
@@ -87,12 +112,23 @@ function main() {
     emailUrlInput.style.padding = '10px';
     emailUrlInput.style.width = '100%';
 
+    // Show the cursor line's style and whether the copy keeps the anchor, when debugging.
+    anchorDebugField = document.createElement('div');
+    anchorDebugField.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
+    anchorDebugField.style.color = '#555';
+    anchorDebugField.style.fontFamily = 'monospace';
+    anchorDebugField.style.fontSize = '12px';
+    anchorDebugField.style.padding = '2px 10px';
+    anchorDebugField.style.textAlign = 'right';
+
     // Temporarily hide input when double-clicked.
     emailUrlInput.addEventListener('dblclick', function (event) {
         DEBUG && console.log('double clicked!', event);
         emailUrlInput.style.display = 'none';
+        anchorDebugField.style.display = 'none';
         setTimeout(function () {
             emailUrlInput.style.display = '';
+            anchorDebugField.style.display = '';
         }, 60 * 1000);
     });
 
@@ -102,6 +138,9 @@ function main() {
     emailUrlContainer.style.top = '3px';
     emailUrlContainer.style.zIndex = '999';
     emailUrlContainer.appendChild(emailUrlInput);
+    if (DEBUG) {
+        emailUrlContainer.appendChild(anchorDebugField);
+    }
 
     var body = document.querySelector('body');
     body.appendChild(emailUrlContainer);
@@ -111,12 +150,9 @@ function main() {
 
     updateEmailUrlInputValue();
 
-    /*
-    // Update email url input value when document is clicked.
-    document.addEventListener('click', (event) => {
-        updateEmailUrlInputValue();
-    }, false);
-    */
+    // Poll, since Docs rewrites the anchor without firing "hashchange" and the
+    // Styles dropdown changes with no event at all.
+    setInterval(refreshEmailUrlInputValue, REFRESH_INTERVAL_MS);
 
     DEBUG && console.groupEnd();
 }
@@ -127,13 +163,40 @@ var LINKABLE_HEADING_STYLES = ['Heading 1', 'Heading 2', 'Heading 3'];
 
 // Read the cursor line's style from the toolbar's Styles dropdown, since the
 // "#heading=" anchor looks the same for every style.
-function isCursorOnLinkableHeading() {
+function getCursorLineStyle() {
     var styleSelect = document.querySelector('#headingStyleSelect');
     if (styleSelect === null) {
-        return false;
+        return null;
     }
 
-    return LINKABLE_HEADING_STYLES.includes(styleSelect.innerText.trim());
+    return styleSelect.innerText.trim();
+}
+
+function isCursorOnLinkableHeading() {
+    return LINKABLE_HEADING_STYLES.includes(getCursorLineStyle());
+}
+
+// Name the cursor line's style, the anchor kind and whether the copy keeps it.
+function describeAnchorDecision() {
+    var cursorLineStyle = getCursorLineStyle();
+    if (cursorLineStyle === null) {
+        cursorLineStyle = 'Styles dropdown not found';
+    }
+
+    var anchor = window.location.hash;
+    var anchorKind;
+    if (anchor === '') {
+        return cursorLineStyle + ' | no anchor';
+    } else if (anchor.startsWith('#bookmark=')) {
+        anchorKind = 'bookmark anchor';
+    } else if (anchor.startsWith('#heading=')) {
+        anchorKind = 'heading anchor';
+    } else {
+        anchorKind = 'other anchor';
+    }
+
+    var anchorFate = isAnchorWorthKeeping() ? 'kept' : 'dropped';
+    return cursorLineStyle + ' | ' + anchorKind + ' ' + anchorFate;
 }
 
 // Keep a bookmark's or a linkable heading's anchor, since landing on it is the
@@ -173,13 +236,6 @@ function getPageUrl() {
 
     return pageUrl;
 }
-
-// TODO: Probably track something else (or in addition to) hashchange like
-// mousemouse and/or document.click as hashchange doesn't seem to fire when the
-// url hash changes.
-
-// Handle changes to hash (e.g. when cursor moves to a heading or bookmark).
-// window.addEventListener('hashchange', updatePageUrl, false);
 
 document.addEventListener('DOMContentLoaded', function () {
     DEBUG && console.info(EXT_LOG_PREFIX + 'DOMContentLoaded');
