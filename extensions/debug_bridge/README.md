@@ -7,6 +7,7 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
 - Pair once: run the command on the extension's options page, which saves the pairing token to `~/.config/debug-bridge/token`.
   - The server signs each command with that token and the extension refuses any command without a valid signature, so another program listening on the port can't feed it code.
   - The token never crosses the wire, so a program that asks the server for commands can't learn it.
+  - The signature covers the hand-out time, and the extension runs each command once and only while fresh, so a captured command can't be served again to read its result.
   - Arming opens the options page until the first command arrives with a valid signature, and again whenever a paired install gets a bad one.
 - Start the server with `./start_server.sh`; it runs until stopped.
 - Arm the tab to debug by clicking the extension's toolbar icon; the icon shows `ON` while armed and Chrome shows its "started debugging this browser" bar.

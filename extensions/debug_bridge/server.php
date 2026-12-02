@@ -86,11 +86,16 @@ if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     rename($command_file, "{$bridge_dir}/sent/{$id}.js");
     $preview = preview($code);
     log_line("Handed out {$id}: {$preview}");
+
+    // Sign the hand-out time along with the command, so the extension can refuse a captured command served again later.
+    $issued_at = (int) floor(microtime(true) * 1000);
+    $signed_text = "command\n{$id}\n{$issued_at}\n{$code}";
     header('Content-Type: application/json');
     echo json_encode([
         'code' => $code,
         'id' => $id,
-        'signature' => hash_hmac('sha256', $id . "\n" . $code, $bridge_token),
+        'issuedAt' => $issued_at,
+        'signature' => hash_hmac('sha256', $signed_text, $bridge_token),
     ]);
     exit;
 }

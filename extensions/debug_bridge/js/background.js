@@ -14,6 +14,9 @@ const DEBUG_BRIDGE_RETRY_MS = 2000;
 // Keep a tab armed this long after the toolbar click: long enough for a debugging session, short enough that a forgotten arm lapses on its own.
 const ARM_DURATION_MS = 30 * 60 * 1000;
 
+// Refuse a command handed out longer ago than this: a real one runs within a second of hand-out, so anything older was held back.
+const COMMAND_MAX_AGE_MS = 60 * 1000;
+
 const ARM_TITLE = 'Arm Debug Bridge for this tab';
 const DISARM_TITLE = 'Disarm Debug Bridge (armed for this tab)';
 
@@ -74,8 +77,24 @@ async function hasValidSignature(command, pairingToken) {
         false,
         ['verify'],
     );
-    const signedText = String(command.id) + '\n' + String(command.code);
+    const signedText = 'command\n' + String(command.id) + '\n' + String(command.issuedAt) + '\n' + String(command.code);
     return crypto.subtle.verify('HMAC', key, signature, encoder.encode(signedText));
+}
+
+// Accept each command once, in hand-out order and while fresh, so a program on the port can't replay a captured command to read its result.
+// Keep the mark in local storage: session storage clears on a browser restart, which would let old commands run again.
+async function isFresh(command) {
+    const stored = await chrome.storage.local.get('lastIssuedAt');
+    if (!Number.isSafeInteger(command.issuedAt)) {
+        return false;
+    } else if (Date.now() - command.issuedAt > COMMAND_MAX_AGE_MS) {
+        return false;
+    } else if (stored.lastIssuedAt === undefined) {
+        return true;
+    } else if (command.issuedAt <= stored.lastIssuedAt) {
+        return false;
+    }
+    return true;
 }
 
 // Run a command only when the pairing token signed it, so another program listening on the port can't feed code to the tab.
@@ -86,8 +105,14 @@ async function runCommand(tabId, command) {
         console.warn('Debug Bridge: refused a command without a valid signature');
         await forgetPairing();
         return { 'error': "refused: BRIDGE_TOKEN doesn't match the token on the extension's options page" };
+    } else if (!(await isFresh(command))) {
+        console.warn('Debug Bridge: refused a replayed or stale command');
+        return {
+            'error':
+                'refused: command already ran or was handed out too long ago; check the system clock if this repeats',
+        };
     }
-    await chrome.storage.local.set({ 'paired': true });
+    await chrome.storage.local.set({ 'lastIssuedAt': command.issuedAt, 'paired': true });
     const location = await evaluateInTab(tabId, 'location.href');
     const result = await evaluateInTab(tabId, command.code);
     return { 'url': location.value, ...result };
