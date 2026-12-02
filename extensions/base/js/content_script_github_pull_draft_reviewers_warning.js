@@ -1,6 +1,6 @@
 // Warn on a draft pull request that already has reviewers: usually a forgotten Ready for review click, which keeps it out of their review queue.
 const WARNING_ID = 'base-github-pull-draft-reviewers-warning';
-const WARNING_TEXT = 'Draft with reviewers: it stays out of their review queue until you mark it Ready for review.';
+const WARNING_TEXT = 'Warning: Mark ready for review (it already has reviewers)';
 
 function isDraft() {
     return document.querySelector('[data-component="StateLabel"][data-status="draft"]') !== null;
