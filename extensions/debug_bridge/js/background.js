@@ -49,19 +49,51 @@ async function getPairingToken() {
     return pairingToken;
 }
 
-// Run a command only when it carries the pairing token, so another program listening on the port can't feed code to the tab.
+// Decode a hex string into bytes, or return null when it isn't one, so a malformed signature fails the check instead of throwing.
+function hexToBytes(hex) {
+    if (typeof hex !== 'string') {
+        return null;
+    } else if (!/^([0-9a-f]{2})+$/.test(hex)) {
+        return null;
+    }
+    return new Uint8Array(hex.match(/../g).map((pair) => parseInt(pair, 16)));
+}
+
+// Check the server's signature over the command, keyed by the token text as server.php's hash_hmac uses it.
+// Let crypto.subtle.verify compare, since it runs in constant time.
+async function hasValidSignature(command, pairingToken) {
+    const signature = hexToBytes(command.signature);
+    if (signature === null) {
+        return false;
+    }
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+        'raw',
+        encoder.encode(pairingToken),
+        { 'hash': 'SHA-256', 'name': 'HMAC' },
+        false,
+        ['verify'],
+    );
+    const signedText = String(command.id) + '\n' + String(command.code);
+    return crypto.subtle.verify('HMAC', key, signature, encoder.encode(signedText));
+}
+
+// Run a command only when the pairing token signed it, so another program listening on the port can't feed code to the tab.
+// Read the tab's URL only after the check, so a server without the token never learns where the tab is.
 async function runCommand(tabId, command) {
     const pairingToken = await getPairingToken();
-    if (command.token !== pairingToken) {
-        console.warn('Debug Bridge: refused a command without the pairing token');
+    if (!(await hasValidSignature(command, pairingToken))) {
+        console.warn('Debug Bridge: refused a command without a valid signature');
         await forgetPairing();
         return { 'error': "refused: BRIDGE_TOKEN doesn't match the token on the extension's options page" };
     }
     await chrome.storage.local.set({ 'paired': true });
-    return evaluateInTab(tabId, command.code);
+    const location = await evaluateInTab(tabId, 'location.href');
+    const result = await evaluateInTab(tabId, command.code);
+    return { 'url': location.value, ...result };
 }
 
-// Treat the install as paired once a command carries the matching token: nothing else proves the user saved the token file.
+// Treat the install as paired once a command carries a valid signature: nothing else proves the user saved the token file.
 async function isPaired() {
     const stored = await chrome.storage.local.get('paired');
     return stored.paired === true;
@@ -148,10 +180,9 @@ async function runNextCommand(tabId) {
             return DEBUG_BRIDGE_POLL_MS;
         }
         const command = await response.json();
-        const location = await evaluateInTab(tabId, 'location.href');
         const result = await runCommand(tabId, command);
         await fetch(DEBUG_BRIDGE_URL + '/result', {
-            'body': JSON.stringify({ 'id': command.id, 'url': location.value, ...result }),
+            'body': JSON.stringify({ 'id': command.id, ...result }),
             'headers': DEBUG_BRIDGE_HEADERS,
             'method': 'POST',
         });

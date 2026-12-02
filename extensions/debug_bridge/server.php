@@ -6,7 +6,8 @@
 //   ./eval.sh 'document.title'
 //
 // Commands get queued only as files under $BRIDGE_DIR/commands, never over HTTP, so a web page that finds the port can't run code through the bridge.
-// Send the token with every command, so the extension can tell this server from any other program listening on the port.
+// Sign every command with the token, so the extension can tell this server from any other program listening on the port.
+// Never send the token itself: any local program can ask for /next, so whatever /next returns is public.
 
 // Print a line to the server's console, beside PHP's own request log, so each command handed out leaves a visible record.
 function log_line(string $message): void
@@ -89,7 +90,7 @@ if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     echo json_encode([
         'code' => $code,
         'id' => $id,
-        'token' => $bridge_token,
+        'signature' => hash_hmac('sha256', $id . "\n" . $code, $bridge_token),
     ]);
     exit;
 }
