@@ -17,6 +17,17 @@
     },
     {
       "css": [
+        "css/gmail_filters__style.css"
+      ],
+      "js": [
+        "js/gmail_filters__content_script_hide_labels_without_unread.js"
+      ],
+      "matches": [
+        "https://mail.google.com/mail/*"
+      ]
+    },
+    {
+      "css": [
         "css/copy_link__style_gmail.css"
       ],
       "js": [

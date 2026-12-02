@@ -1,0 +1,14 @@
+.zw .TK {
+    // Hide sublabels without unread items.
+    > .aim._link-updated {
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 1s ease-out;
+    }
+
+    // Show sublabels with unread items.
+    > .aim._link-updated._has-unread-messages {
+        max-height: 24px;
+        transition: max-height 2s ease-in;
+    }
+}

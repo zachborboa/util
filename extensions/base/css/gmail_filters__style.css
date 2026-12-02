@@ -1,0 +1,9 @@
+.zw .TK > .aim._link-updated {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 1s ease-out;
+}
+.zw .TK > .aim._link-updated._has-unread-messages {
+  max-height: 24px;
+  transition: max-height 2s ease-in;
+}
