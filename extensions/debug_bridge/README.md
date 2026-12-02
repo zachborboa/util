@@ -19,3 +19,5 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
 Commands get queued only as files under `$BRIDGE_DIR/commands`, never over HTTP, so a web page that finds the port can't run code through the bridge.
 
 The server also refuses any request without the extension's `X-Debug-Bridge` header, which a web page can't send to localhost, so a page can't take queued commands or tell when one is waiting.
+
+The extension signs each `/next` request and each result with the pairing token, and the server refuses any that fail the check, so another program on this machine can't take queued commands or plant a result for `./eval.sh` to print. A token mismatch shows as `Refusing /next` in the server's console.

@@ -7,7 +7,10 @@
 //
 // Commands get queued only as files under $BRIDGE_DIR/commands, never over HTTP, so a web page that finds the port can't run code through the bridge.
 // Sign every command with the token, so the extension can tell this server from any other program listening on the port.
-// Never send the token itself: any local program can ask for /next, so whatever /next returns is public.
+// Never send the token itself, and serve /next and /result only to requests the extension signed, so no other local program can read commands or plant results.
+
+// Accept a signed /next request for this long: the extension signs it right before sending, so an older one was captured and held back.
+const NEXT_MAX_AGE_MS = 10 * 1000;
 
 // Print a line to the server's console, beside PHP's own request log, so each command handed out leaves a visible record.
 function log_line(string $message): void
@@ -19,6 +22,26 @@ function log_line(string $message): void
 function preview(string $text): string
 {
     return substr(preg_replace('/\s+/', ' ', $text), 0, 120);
+}
+
+// Check the extension's signature over text in constant time.
+function is_signed(string $text, string $signature, string $bridge_token): bool
+{
+    return hash_equals(hash_hmac('sha256', $text, $bridge_token), $signature);
+}
+
+// Check the /next request's signed time, given as "<milliseconds>.<signature>".
+function is_signed_recent_request(string $auth, string $bridge_token): bool
+{
+    $parts = explode('.', $auth, 2);
+    if (count($parts) !== 2) {
+        return false;
+    } elseif (!ctype_digit($parts[0])) {
+        return false;
+    } elseif (abs(microtime(true) * 1000 - (int) $parts[0]) > NEXT_MAX_AGE_MS) {
+        return false;
+    }
+    return is_signed("next\n{$parts[0]}", $parts[1], $bridge_token);
 }
 
 // Refuse requests addressed to any other host, so a site whose domain resolves to this machine can't read commands or plant results.
@@ -74,6 +97,12 @@ $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
 // Hand out the oldest queued command and move it aside so no other tab runs it too.
 if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    // Log the refusal, since a token mismatch otherwise shows only as eval.sh timing out.
+    if (!is_signed_recent_request($_SERVER['HTTP_X_DEBUG_BRIDGE_AUTH'] ?? '', $bridge_token)) {
+        log_line("Refusing /next: bad or stale signature; does BRIDGE_TOKEN match the extension's options page?");
+        http_response_code(403);
+        exit;
+    }
     $command_files = glob("{$bridge_dir}/commands/*.js");
     sort($command_files);
     if (count($command_files) === 0) {
@@ -103,6 +132,11 @@ if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
 // Save a result, accepting only ids that were handed out, so nothing else can plant a result file.
 if ($path === '/result' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $body = file_get_contents('php://input');
+    if (!is_signed("result\n{$body}", $_SERVER['HTTP_X_DEBUG_BRIDGE_SIGNATURE'] ?? '', $bridge_token)) {
+        log_line('Refusing /result: bad signature.');
+        http_response_code(403);
+        exit;
+    }
     $result = json_decode($body, true);
     $id = $result['id'] ?? '';
     if (preg_match('/^[A-Za-z0-9_-]+$/', $id) !== 1) {

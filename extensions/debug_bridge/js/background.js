@@ -62,23 +62,34 @@ function hexToBytes(hex) {
     return new Uint8Array(hex.match(/../g).map((pair) => parseInt(pair, 16)));
 }
 
-// Check the server's signature over the command, keyed by the token text as server.php's hash_hmac uses it.
+// Key signatures by the token text, as server.php's hash_hmac uses it.
+async function importPairingKey(pairingToken) {
+    return crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(pairingToken),
+        { 'hash': 'SHA-256', 'name': 'HMAC' },
+        false,
+        ['sign', 'verify'],
+    );
+}
+
+// Sign text for the server, which checks it before handing out a command or saving a result.
+async function signText(pairingToken, text) {
+    const key = await importPairingKey(pairingToken);
+    const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// Check the server's signature over the command.
 // Let crypto.subtle.verify compare, since it runs in constant time.
 async function hasValidSignature(command, pairingToken) {
     const signature = hexToBytes(command.signature);
     if (signature === null) {
         return false;
     }
-    const encoder = new TextEncoder();
-    const key = await crypto.subtle.importKey(
-        'raw',
-        encoder.encode(pairingToken),
-        { 'hash': 'SHA-256', 'name': 'HMAC' },
-        false,
-        ['verify'],
-    );
+    const key = await importPairingKey(pairingToken);
     const signedText = 'command\n' + String(command.id) + '\n' + String(command.issuedAt) + '\n' + String(command.code);
-    return crypto.subtle.verify('HMAC', key, signature, encoder.encode(signedText));
+    return crypto.subtle.verify('HMAC', key, signature, new TextEncoder().encode(signedText));
 }
 
 // Accept each command once, in hand-out order and while fresh, so a program on the port can't replay a captured command to read its result.
@@ -198,17 +209,31 @@ function sleep(ms) {
 // Run the next queued command, if there is one, and return how long to wait before asking again.
 async function runNextCommand(tabId) {
     try {
+        const pairingToken = await getPairingToken();
+
+        // Sign the current time, so the server hands commands only to this extension.
+        const signedAt = String(Date.now());
+        const nextSignature = await signText(pairingToken, 'next\n' + signedAt);
         const response = await fetch(DEBUG_BRIDGE_URL + '/next', {
-            'headers': DEBUG_BRIDGE_HEADERS,
+            'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Auth': signedAt + '.' + nextSignature },
         });
-        if (response.status !== 200) {
+
+        // Treat a refusal as a token mismatch, so a paired install reopens the options page.
+        if (response.status === 403) {
+            await forgetPairing();
+            return DEBUG_BRIDGE_POLL_MS;
+        } else if (response.status !== 200) {
             return DEBUG_BRIDGE_POLL_MS;
         }
         const command = await response.json();
         const result = await runCommand(tabId, command);
+
+        // Sign the result, so the server saves only what this extension sent.
+        const body = JSON.stringify({ 'id': command.id, ...result });
+        const resultSignature = await signText(pairingToken, 'result\n' + body);
         await fetch(DEBUG_BRIDGE_URL + '/result', {
-            'body': JSON.stringify({ 'id': command.id, ...result }),
-            'headers': DEBUG_BRIDGE_HEADERS,
+            'body': body,
+            'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Signature': resultSignature },
             'method': 'POST',
         });
         return DEBUG_BRIDGE_POLL_MS;
