@@ -1,6 +1,6 @@
 // Run JavaScript queued on the local debug bridge server (server.php) in the armed tab, and post the result back.
-// Keep the port in sync with host_permissions in manifest.json.
-const DEBUG_BRIDGE_URL = 'http://localhost:8765';
+// Keep the address and port in sync with host_permissions in manifest.json.
+const DEBUG_BRIDGE_URL = 'http://127.0.0.1:8765';
 
 // Send this header with every request, so the server can tell the extension from a web page: a page can't add a custom header to a localhost request.
 const DEBUG_BRIDGE_HEADERS = { 'X-Debug-Bridge': '1' };

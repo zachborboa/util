@@ -45,7 +45,7 @@ function is_signed_recent_request(string $auth, string $bridge_token): bool
 }
 
 // Refuse requests addressed to any other host, so a site whose domain resolves to this machine can't read commands or plant results.
-$expected_host = "localhost:{$_SERVER['SERVER_PORT']}";
+$expected_host = "127.0.0.1:{$_SERVER['SERVER_PORT']}";
 if (($_SERVER['HTTP_HOST'] ?? '') !== $expected_host) {
     http_response_code(403);
     exit;

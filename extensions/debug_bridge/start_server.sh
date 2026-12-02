@@ -15,7 +15,8 @@ script_dir="$(cd "$(dirname "$0")" && pwd)"
 # Pick up the BRIDGE_DIR default and the private umask shared with the clients.
 source "${script_dir}/queue_command.inc.sh"
 
-# Keep the port in sync with DEBUG_BRIDGE_URL in js/background.js and host_permissions in manifest.json.
+# Keep the address and port in sync with DEBUG_BRIDGE_URL in js/background.js and host_permissions in manifest.json.
+address=127.0.0.1
 port=8765
 token_file="${HOME}/.config/debug-bridge/token"
 
@@ -42,7 +43,8 @@ clear_queue() {
 }
 trap clear_queue EXIT
 
-php -S "localhost:${port}" "${script_dir}/server.php" &
+# Bind one address rather than localhost, which takes only one of IPv4 and IPv6 and leaves the other free for another program to listen on the same port.
+php -S "${address}:${port}" "${script_dir}/server.php" &
 server_pid=$!
 
 # Stop the server on any signal the script gets: a background child ignores Ctrl+C and a plain kill would orphan it.
