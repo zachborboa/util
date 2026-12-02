@@ -1,6 +1,6 @@
 (() => {
     const DEBUG = false;
-    const EXT_LOG_PREFIX = 'Gmail Filters :: ';
+    const EXT_LOG_PREFIX = 'Gmail Label Collapse :: ';
 
     DEBUG && console.info(EXT_LOG_PREFIX + 'included');
 

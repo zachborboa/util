@@ -17,10 +17,10 @@
     },
     {
       "css": [
-        "css/gmail_filters__style.css"
+        "css/gmail_label_collapse__style.css"
       ],
       "js": [
-        "js/gmail_filters__content_script_hide_labels_without_unread.js"
+        "js/gmail_label_collapse__content_script.js"
       ],
       "matches": [
         "https://mail.google.com/mail/*"
