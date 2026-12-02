@@ -16,25 +16,28 @@ function hasHumanReviewer() {
     return false;
 }
 
-// Insert the warning above the pull request header, outside GitHub's React root so a re-render can't wipe it.
+// Insert the warning outside GitHub's React root, so a re-render can't wipe it.
+// Pin it to the bottom of the window so it stays in view while scrolling; GitHub already pins its pull request header to the top.
 function addWarning() {
-    const repoContent = document.getElementById('repo-content-pjax-container');
-    if (repoContent === null) {
-        return;
-    }
     const warning = document.createElement('div');
     warning.id = WARNING_ID;
     warning.textContent = WARNING_TEXT;
     warning.style.background = 'var(--bgColor-attention-muted, #fff8c5)';
     warning.style.border = '2px solid var(--borderColor-attention-emphasis, #9a6700)';
     warning.style.borderRadius = '6px';
+    warning.style.bottom = '16px';
+    warning.style.boxShadow = 'var(--shadow-floating-large, 0 8px 24px rgba(66, 74, 83, 0.3))';
     warning.style.color = 'var(--fgColor-default, #1f2328)';
     warning.style.fontSize = '16px';
     warning.style.fontWeight = '600';
-    warning.style.margin = '16px auto 0';
-    warning.style.maxWidth = '1280px';
+    warning.style.left = '50%';
+    warning.style.maxWidth = 'calc(100% - 32px)';
     warning.style.padding = '12px 16px';
-    repoContent.prepend(warning);
+    warning.style.position = 'fixed';
+    warning.style.transform = 'translateX(-50%)';
+    warning.style.width = 'max-content';
+    warning.style.zIndex = '100';
+    document.body.append(warning);
 }
 
 function shouldWarn() {
