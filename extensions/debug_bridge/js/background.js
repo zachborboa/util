@@ -228,6 +228,15 @@ async function disarm(tabId) {
     await showDisarmed(tabId);
 }
 
+// Log to the armed tab's own console when the server link comes up or drops, so DevTools shows the link without opening the worker's console.
+async function logConnectionInTab(tabId, connected) {
+    const message = connected
+        ? '%c🟢 Debug Bridge: connected to the server'
+        : '%c🟠 Debug Bridge: lost the server; waiting for it to come back';
+    const style = connected ? 'color: #16a34a; font-weight: bold' : 'color: #f59e0b; font-weight: bold';
+    await evaluateInTab(tabId, 'console.log(' + JSON.stringify(message) + ', ' + JSON.stringify(style) + ')');
+}
+
 function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -278,6 +287,9 @@ async function pollDebugBridge() {
     }
 
     debugBridgePolling = true;
+
+    // Log only when the link changes, keyed by tab so arming another tab logs its own connect.
+    let connectedTabId = null;
     try {
         while (true) {
             const armedTab = await getArmedTab();
@@ -289,6 +301,13 @@ async function pollDebugBridge() {
             }
             const poll = await runNextCommand(armedTab.tabId);
             await showArmed(armedTab.tabId, poll.connected ? ARMED_CONNECTED_BADGE : ARMED_WAITING_BADGE);
+            if (poll.connected && connectedTabId !== armedTab.tabId) {
+                await logConnectionInTab(armedTab.tabId, true);
+                connectedTabId = armedTab.tabId;
+            } else if (!poll.connected && connectedTabId === armedTab.tabId) {
+                await logConnectionInTab(armedTab.tabId, false);
+                connectedTabId = null;
+            }
             await sleep(poll.delayMs);
         }
     } finally {
