@@ -10,7 +10,9 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
   - The signature covers the hand-out time, and the extension runs each command once and only while fresh, so a captured command can't be served again to read its result.
   - Arming opens the options page until the first command arrives with a valid signature, and again whenever a paired install gets a bad one.
 - Start the server with `./start_server.sh`; it runs until stopped.
-- Arm the tab to debug by clicking the extension's toolbar icon; the icon shows `ON` while armed and Chrome shows its "started debugging this browser" bar.
+- Arm the tab to debug by clicking the extension's toolbar icon; Chrome shows its "started debugging this browser" bar.
+  - The icon shows an amber `ON` while armed and waiting for the server.
+  - The icon turns to a green `LIVE` once the server answers its signed polls, so the terminal can reach the tab.
   - The tab can sit in the background; commands still run in it.
   - Only the armed tab runs commands, and the arm lapses on its own after a while, when the tab closes or when it leaves the site it was armed on.
   - Click the icon again, or press Cancel on Chrome's debugging bar, to disarm.

@@ -18,7 +18,20 @@ const ARM_DURATION_MS = 30 * 60 * 1000;
 const COMMAND_MAX_AGE_MS = 60 * 1000;
 
 const ARM_TITLE = 'Arm Debug Bridge for this tab';
-const DISARM_TITLE = 'Disarm Debug Bridge (armed for this tab)';
+
+// Show whether the server is answering signed polls, so a glance at the toolbar says the terminal can reach the tab.
+const ARMED_WAITING_BADGE = {
+    'color': '#f59e0b',
+    'text': 'ON',
+    'textColor': '#000000',
+    'title': 'Disarm Debug Bridge (armed for this tab; waiting for the server)',
+};
+const ARMED_CONNECTED_BADGE = {
+    'color': '#16a34a',
+    'text': 'LIVE',
+    'textColor': '#ffffff',
+    'title': 'Disarm Debug Bridge (armed for this tab; server connected)',
+};
 
 let debugBridgePolling = false;
 
@@ -172,8 +185,7 @@ async function arm(tab) {
             'tabId': tab.id,
         },
     });
-    await chrome.action.setBadgeText({ 'tabId': tab.id, 'text': 'ON' });
-    await chrome.action.setTitle({ 'tabId': tab.id, 'title': DISARM_TITLE });
+    await showArmed(tab.id, ARMED_WAITING_BADGE);
     pollDebugBridge();
 
     // Open the options page until pairing is proven, so the save command is one click away when start_server.sh can't find the token.
@@ -184,6 +196,20 @@ async function arm(tab) {
 
 async function forgetArm() {
     await chrome.storage.session.remove('armedTab');
+}
+
+// Paint the badge only while the tab is still armed, so a poll that lands after a disarm can't turn the badge back on.
+async function showArmed(tabId, badge) {
+    const armedTab = await getArmedTab();
+    if (armedTab === null) {
+        return;
+    } else if (armedTab.tabId !== tabId) {
+        return;
+    }
+    await chrome.action.setBadgeBackgroundColor({ 'color': badge.color, 'tabId': tabId });
+    await chrome.action.setBadgeTextColor({ 'color': badge.textColor, 'tabId': tabId });
+    await chrome.action.setBadgeText({ 'tabId': tabId, 'text': badge.text });
+    await chrome.action.setTitle({ 'tabId': tabId, 'title': badge.title });
 }
 
 async function showDisarmed(tabId) {
@@ -207,6 +233,7 @@ function sleep(ms) {
 }
 
 // Run the next queued command, if there is one, and return how long to wait before asking again.
+// Count the server as connected only when it accepts the signed poll: it checks the signature before answering 200 or 204.
 async function runNextCommand(tabId) {
     try {
         const pairingToken = await getPairingToken();
@@ -221,9 +248,11 @@ async function runNextCommand(tabId) {
         // Treat a refusal as a token mismatch, so a paired install reopens the options page.
         if (response.status === 403) {
             await forgetPairing();
-            return DEBUG_BRIDGE_POLL_MS;
+            return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+        } else if (response.status === 204) {
+            return { 'connected': true, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         } else if (response.status !== 200) {
-            return DEBUG_BRIDGE_POLL_MS;
+            return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         }
         const command = await response.json();
         const result = await runCommand(tabId, command);
@@ -236,9 +265,9 @@ async function runNextCommand(tabId) {
             'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Signature': resultSignature },
             'method': 'POST',
         });
-        return DEBUG_BRIDGE_POLL_MS;
+        return { 'connected': true, 'delayMs': DEBUG_BRIDGE_POLL_MS };
     } catch (error) {
-        return DEBUG_BRIDGE_RETRY_MS;
+        return { 'connected': false, 'delayMs': DEBUG_BRIDGE_RETRY_MS };
     }
 }
 
@@ -258,8 +287,9 @@ async function pollDebugBridge() {
                 await disarm(armedTab.tabId);
                 break;
             }
-            const delayMs = await runNextCommand(armedTab.tabId);
-            await sleep(delayMs);
+            const poll = await runNextCommand(armedTab.tabId);
+            await showArmed(armedTab.tabId, poll.connected ? ARMED_CONNECTED_BADGE : ARMED_WAITING_BADGE);
+            await sleep(poll.delayMs);
         }
     } finally {
         debugBridgePolling = false;
