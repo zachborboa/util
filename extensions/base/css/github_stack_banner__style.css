@@ -1,0 +1,4 @@
+/* Hide the "can be stacked" banner and its Preview stack button on pull requests. */
+section[data-component="Banner"][aria-label="Can Stack Banner"] {
+  display: none !important;
+}

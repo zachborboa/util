@@ -75,6 +75,14 @@
       ]
     },
     {
+      "css": [
+        "css/github_stack_banner__style.css"
+      ],
+      "matches": [
+        "https://github.com/*"
+      ]
+    },
+    {
       "js": [
         "js/content_script_github_notifications_done_merged.js"
       ],

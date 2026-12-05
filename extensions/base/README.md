@@ -10,4 +10,5 @@ Always-on base extension.
 - Open the pull request itself when a GitHub commit-range link (`/pull/<number>/changes/<sha>..<sha>`) points at commits a force-push rewrote away.
 - Add an LGTM button beside Submit review on a GitHub pull request's changes page that approves with an `LGTM` comment in one click.
 - Warn on a GitHub draft pull request that already has reviewers, since it stays out of their review queue until marked Ready for review; Copilot alone doesn't count.
+- Hide GitHub's banner offering to stack a pull request with others, along with its Preview stack button.
 - Add a Done merged button to GitHub's notifications page that marks every merged pull request's notification on the page as done in one click.
