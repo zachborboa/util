@@ -310,7 +310,14 @@ async function runNextCommand(tabId) {
             return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         }
         const command = await response.json();
-        const signedCommand = await hasValidSignature(command, pairingToken);
+
+        // Answer only a command the pairing token signed: the result carries the command's id, so answering a forged one would sign an id of a squatter's choosing for it to plant later.
+        // Send nothing back, since a server that holds the token would have signed the command.
+        if (!(await hasValidSignature(command, pairingToken))) {
+            console.warn('Debug Bridge: refused a command without a valid signature');
+            await forgetPairing();
+            return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+        }
         const result = await runCommand(tabId, command);
 
         // Sign the result, so the server saves only what this extension sent.
@@ -321,7 +328,7 @@ async function runNextCommand(tabId) {
             'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Signature': resultSignature },
             'method': 'POST',
         });
-        return { 'connected': signedCommand, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+        return { 'connected': true, 'delayMs': DEBUG_BRIDGE_POLL_MS };
     } catch (error) {
         return { 'connected': false, 'delayMs': DEBUG_BRIDGE_RETRY_MS };
     }

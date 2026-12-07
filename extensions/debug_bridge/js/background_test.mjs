@@ -238,6 +238,51 @@ test('command never runs on the site the page navigates to mid-command', async (
     assert.notEqual(readResult(id).value, 'cookie on https://elsewhere.test');
 });
 
+test('forged command never gets the extension to sign a result the real server saves', async () => {
+    // Plant a command the real server handed out, whose result eval.sh is waiting on.
+    const id = 'handed-out-' + Date.now();
+    fs.writeFileSync(path.join(bridgeDir, 'sent', id + '.js'), 'document.title', { 'mode': 0o600 });
+
+    // Play a program squatting on the port: serve a forged command naming that id, and keep whatever result comes back.
+    const captured = [];
+    const forger = http.createServer((request, response) => {
+        if (request.method === 'GET') {
+            response.writeHead(200, { 'Content-Type': 'application/json' });
+            response.end(
+                JSON.stringify({ 'code': '1', 'id': id, 'issuedAt': Date.now(), 'signature': '00'.repeat(32) }),
+            );
+            return;
+        }
+        let body = '';
+        request.on('data', (chunk) => {
+            body += chunk;
+        });
+        request.on('end', () => {
+            captured.push({ 'body': body, 'signature': request.headers['x-debug-bridge-signature'] });
+            response.writeHead(204);
+            response.end();
+        });
+    });
+    await new Promise((resolve) => forger.listen(0, '127.0.0.1', resolve));
+    const extension = loadExtension();
+    extension.state.baseUrl = `http://127.0.0.1:${forger.address().port}`;
+    try {
+        await extension.runNextCommand(ARMED_TAB_ID);
+    } finally {
+        await new Promise((resolve) => forger.close(resolve));
+    }
+
+    // Replay anything the extension signed to the real server, as the squatter could once the server is back.
+    for (const result of captured) {
+        await fetch(serverUrl + '/result', {
+            'body': result.body,
+            'headers': { 'X-Debug-Bridge': '1', 'X-Debug-Bridge-Signature': result.signature },
+            'method': 'POST',
+        });
+    }
+    assert.equal(fs.existsSync(path.join(bridgeDir, 'results', id + '.json')), false);
+});
+
 test('eval.sh prints control characters from the page as escapes', async () => {
     // Play the server: answer the command eval.sh queues with a result carrying C0, DEL and C1 controls.
     const pageValue = '\u009b31mred\u007f\u001b[0m 🟢';
