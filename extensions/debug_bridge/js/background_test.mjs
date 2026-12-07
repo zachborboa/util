@@ -220,29 +220,23 @@ test('command after the tab leaves the armed site is refused and disarms', async
     const id = queueCommand('document.cookie');
     await extension.runNextCommand(ARMED_TAB_ID);
     assert.match(readResult(id).error, /left the site/);
-    assert.equal(extension.state.evaluated.includes('document.cookie'), false);
+    assert.equal(readResult(id).value, undefined);
     assert.equal(extension.state.detached, true);
     assert.equal(extension.state.session.armedTab, undefined);
 });
 
-// TODO: Drop the todo flag once runCommand checks the site and runs the command in one evaluation.
+test('command never runs on the site the page navigates to mid-command', async () => {
+    const extension = loadExtension();
 
-test(
-    'command never runs on the site the page navigates to mid-command',
-    { 'todo': 'site check and command run as separate evaluations' },
-    async () => {
-        const extension = loadExtension();
-
-        // Model real Chrome: once the page starts navigating, the debugger holds each later evaluation and runs it on the new document.
-        // Start the navigation as the extension's first evaluation returns, the earliest gap a separate command evaluation leaves.
-        extension.state.onEvaluated = () => {
-            extension.state.pageOrigin = 'https://elsewhere.test';
-        };
-        const id = queueCommand('document.cookie');
-        await extension.runNextCommand(ARMED_TAB_ID);
-        assert.notEqual(readResult(id).value, 'cookie on https://elsewhere.test');
-    },
-);
+    // Model real Chrome: once the page starts navigating, the debugger holds each later evaluation and runs it on the new document.
+    // Start the navigation as the extension's first evaluation returns, so any evaluation after it lands on the new site.
+    extension.state.onEvaluated = () => {
+        extension.state.pageOrigin = 'https://elsewhere.test';
+    };
+    const id = queueCommand('document.cookie');
+    await extension.runNextCommand(ARMED_TAB_ID);
+    assert.notEqual(readResult(id).value, 'cookie on https://elsewhere.test');
+});
 
 test('eval.sh prints control characters from the page as escapes', async () => {
     // Play the server: answer the command eval.sh queues with a result carrying C0, DEL and C1 controls.

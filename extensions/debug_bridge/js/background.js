@@ -148,22 +148,35 @@ async function runCommand(tabId, command) {
     }
     await chrome.storage.local.set({ 'lastIssuedAt': command.issuedAt, 'paired': true });
 
-    // Check the tab's site right before running: the navigation listener disarms asynchronously, so a command in flight can outrun it.
-    // Read location.origin, which the page can't redefine.
     const armedTab = await getArmedTab();
-    const origin = await evaluateInTab(tabId, 'location.origin');
     if (armedTab === null) {
         return { 'error': 'refused: the tab is no longer armed' };
     } else if (armedTab.tabId !== tabId) {
         return { 'error': 'refused: another tab is armed now' };
-    } else if (origin.value !== armedTab.origin) {
+    }
+
+    // Check the tab's site in the same evaluation that runs the command: the navigation listener disarms asynchronously,
+    // and Chrome runs an evaluation sent during a navigation on the new page, so a separate check can pass on the old one.
+    const outcome = await evaluateInTab(tabId, buildSiteCheckedCommand(armedTab.origin, command.code));
+    if (outcome.error !== undefined) {
+        return outcome;
+    } else if (outcome.value.leftArmedSite) {
         console.warn('Debug Bridge: refused a command after the tab left the armed site');
         await disarm(tabId);
         return { 'error': 'refused: the tab left the site it was armed on, so it was disarmed' };
     }
-    const location = await evaluateInTab(tabId, 'location.href');
-    const result = await evaluateInTab(tabId, command.code);
-    return { 'url': location.value, ...result };
+    return { 'url': outcome.value.url, 'value': outcome.value.value };
+}
+
+// Build one expression that checks the site, reads the URL and starts the command in a single task, which no navigation can split.
+// Read location.origin, which the page can't redefine; run the code through indirect eval, which keeps it global code whose last statement is the result.
+function buildSiteCheckedCommand(armedOrigin, code) {
+    return `(async () => {
+    if (location.origin !== ${JSON.stringify(armedOrigin)}) {
+        return { 'leftArmedSite': true };
+    }
+    return { 'leftArmedSite': false, 'url': location.href, 'value': await (0, eval)(${JSON.stringify(code)}) };
+})()`;
 }
 
 // Treat the install as paired once a command carries a valid signature: nothing else proves the user saved the token file.

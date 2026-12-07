@@ -6,11 +6,13 @@
 //   $ CHROME_PATH=<Chrome for Testing binary> PUPPETEER_DIR=/tmp/debug-bridge-browser \
 //       node --test extensions/debug_bridge/js/background_browser_test.mjs
 //
-// Results from two runs on 2026-12-06, Chrome for Testing 158:
+// Results with the site check and the command as separate evaluations, two runs on 2026-12-06, Chrome for Testing 158:
 //   navigation starts after the first evaluation (the site check): 0 of 80 ran on the new site; the detach beat the held command
 //   navigation starts after the second evaluation (just before the command): 60 of 60 ran on the new site
 //   page navigates on its own timer: 1 of 480 ran on the new site
+// Results with both in one evaluation, one run on 2026-12-07, same Chrome: 0 runs on the new site in every test.
 // Chrome holds an evaluation sent while a navigation is pending and runs it on the new document once it commits.
+// The second-evaluation test now never navigates, since runCommand makes one evaluation; it guards against a split coming back.
 
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -59,9 +61,9 @@ async function findFreePort() {
     return port;
 }
 
-async function serve(port, marker) {
+async function serve(port, marker, headers) {
     const server = http.createServer((request, response) => {
-        response.writeHead(200, { 'Content-Type': 'text/html' });
+        response.writeHead(200, { 'Content-Type': 'text/html', ...headers });
         response.end('<title>' + marker + '</title>');
     });
     await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
@@ -73,13 +75,13 @@ function sleep(ms) {
 }
 
 // Arm the test tab on site A, start the page's navigation to site B as asked, run one signed command through the real runCommand.
-// Navigate either after the extension's Nth evaluation in the tab ({ afterEvaluation }) or on the page's own timer ({ afterMs }).
-async function runTrial(siteB, navigation) {
+// Navigate after the extension's Nth evaluation in the tab ({ afterEvaluation }), on the page's own timer ({ afterMs }) or never ({}).
+async function runTrial(siteB, navigation, code) {
     await sleep(SETTLE_MS);
     await page.goto(siteA + '/', { 'waitUntil': 'load' });
     assert.equal(page.url(), siteA + '/');
     return worker.evaluate(
-        async (tabId, siteAUrl, siteBUrl, navigation) => {
+        async (tabId, siteAUrl, siteBUrl, navigation, code) => {
             const stale = await getArmedTab();
             if (stale !== null) {
                 await disarm(stale.tabId);
@@ -89,7 +91,6 @@ async function runTrial(siteB, navigation) {
             const pairingToken = await getPairingToken();
             const id = 'trial-' + crypto.randomUUID();
             const issuedAt = Date.now();
-            const code = 'location.origin';
             const signature = await signText(pairingToken, 'command\n' + id + '\n' + issuedAt + '\n' + code);
             const navigate = 'location.href = ' + JSON.stringify(siteBUrl + '/');
 
@@ -125,6 +126,7 @@ async function runTrial(siteB, navigation) {
         siteA,
         siteB,
         navigation,
+        code,
     );
 }
 
@@ -132,7 +134,7 @@ async function runTrial(siteB, navigation) {
 async function countRunsOnSiteB(siteB, navigations, tally) {
     let runsOnSiteB = 0;
     for (const navigation of navigations) {
-        const result = await runTrial(siteB, navigation);
+        const result = await runTrial(siteB, navigation, 'location.origin');
         const outcome = result.value !== undefined ? 'ran on ' + result.value : result.error;
         tally[outcome] = (tally[outcome] ?? 0) + 1;
         if (result.value === siteB) {
@@ -153,8 +155,10 @@ before(async () => {
     // Serve site B on a second port: localhost makes it another site, 127.0.0.1 the same site on another origin.
     const portA = await findFreePort();
     const portB = await findFreePort();
-    await serve(portA, 'A');
-    await serve(portB, 'B');
+
+    // Block eval on site A, as many real sites do, so the tests show commands still run there.
+    await serve(portA, 'A', { 'Content-Security-Policy': "script-src 'none'" });
+    await serve(portB, 'B', {});
     siteA = `http://127.0.0.1:${portA}`;
     crossSiteB = `http://localhost:${portB}`;
     sameSiteB = `http://127.0.0.1:${portB}`;
@@ -188,6 +192,12 @@ after(async () => {
     }
 });
 
+test('multi-line command with a promise runs on a site that blocks eval', { 'skip': skipReason }, async () => {
+    const code = 'const title = document.title;\nPromise.resolve(title + " via " + location.origin);';
+    const result = await runTrial(crossSiteB, {}, code);
+    assert.deepEqual(result, { 'url': siteA + '/', 'value': 'A via ' + siteA });
+});
+
 test(
     'command never runs on the new site when navigation starts after the first evaluation',
     { 'skip': skipReason },
@@ -202,11 +212,9 @@ test(
     },
 );
 
-// TODO: Drop the todo flag once runCommand checks the site and runs the command in one evaluation.
-
 test(
     'command never runs on the new site when navigation starts after the second evaluation',
-    { 'skip': skipReason, 'todo': 'site check and command run as separate evaluations' },
+    { 'skip': skipReason },
     async () => {
         const tally = {};
         let runsOnSiteB = 0;
@@ -218,11 +226,9 @@ test(
     },
 );
 
-// TODO: Drop the todo flag once runCommand checks the site and runs the command in one evaluation.
-
 test(
     'command never runs on the new site when the page navigates on its own timer',
-    { 'skip': skipReason, 'todo': 'site check and command run as separate evaluations' },
+    { 'skip': skipReason },
     async () => {
         const navigations = Array.from({ 'length': NATURAL_TRIALS }, (unused, trial) => ({
             'afterMs': (trial % NATURAL_STEPS) / 4,
