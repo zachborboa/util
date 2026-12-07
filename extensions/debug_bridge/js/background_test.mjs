@@ -61,8 +61,8 @@ function loadExtension() {
         'detached': false,
         'evaluated': [],
         'local': { 'paired': true, 'pairingToken': BRIDGE_TOKEN },
+        'onEvaluated': null,
         'pageOrigin': ARMED_ORIGIN,
-        'runInPage': null,
         'session': {},
     };
 
@@ -96,15 +96,23 @@ function loadExtension() {
             'sendCommand': async (target, method, params) => {
                 state.evaluated.push(params.expression);
 
-                // Hand the expression to the test's own page model, when it sets one.
-                if (state.runInPage !== null) {
-                    return state.runInPage(params.expression);
-                } else if (params.expression === 'location.origin') {
-                    return { 'result': { 'value': state.pageOrigin } };
-                } else if (params.expression === 'location.href') {
-                    return { 'result': { 'value': state.pageOrigin + '/' } };
+                // Run the expression for real against a page model of whichever site the tab is on, so a test can tell which site ran it.
+                const page = {
+                    'document': { 'cookie': 'cookie on ' + state.pageOrigin, 'title': 'title on ' + state.pageOrigin },
+                    'location': { 'href': state.pageOrigin + '/', 'origin': state.pageOrigin },
+                };
+                let response;
+                try {
+                    response = { 'result': { 'value': await vm.runInNewContext(params.expression, page) } };
+                } catch (error) {
+                    response = { 'exceptionDetails': { 'text': error.message } };
                 }
-                return { 'result': { 'value': 'ran: ' + params.expression } };
+
+                // Let a test act between evaluations, the way a page navigating mid-command would.
+                if (state.onEvaluated !== null) {
+                    state.onEvaluated();
+                }
+                return response;
             },
         },
         'runtime': { 'onMessage': listener, 'openOptionsPage': async () => {} },
@@ -203,7 +211,7 @@ test('command on the armed site runs and counts as connected', async () => {
     const id = queueCommand('document.title');
     const poll = await extension.runNextCommand(ARMED_TAB_ID);
     assert.equal(poll.connected, true);
-    assert.equal(readResult(id).value, 'ran: document.title');
+    assert.equal(readResult(id).value, 'title on ' + ARMED_ORIGIN);
 });
 
 test('command after the tab leaves the armed site is refused and disarms', async () => {
@@ -224,30 +232,15 @@ test(
     { 'todo': 'site check and command run as separate evaluations' },
     async () => {
         const extension = loadExtension();
-        const elsewherePage = {
-            'document': { 'cookie': 'elsewhere-secret' },
-            'location': { 'href': 'https://elsewhere.test/', 'origin': 'https://elsewhere.test' },
-        };
-        let page = {
-            'document': { 'cookie': 'armed-secret' },
-            'location': { 'href': ARMED_ORIGIN + '/', 'origin': ARMED_ORIGIN },
-        };
 
         // Model real Chrome: once the page starts navigating, the debugger holds each later evaluation and runs it on the new document.
         // Start the navigation as the extension's first evaluation returns, the earliest gap a separate command evaluation leaves.
-        extension.state.runInPage = (expression) => {
-            let response;
-            try {
-                response = { 'result': { 'value': vm.runInNewContext(expression, page) } };
-            } catch (error) {
-                response = { 'exceptionDetails': { 'text': error.message } };
-            }
-            page = elsewherePage;
-            return response;
+        extension.state.onEvaluated = () => {
+            extension.state.pageOrigin = 'https://elsewhere.test';
         };
         const id = queueCommand('document.cookie');
         await extension.runNextCommand(ARMED_TAB_ID);
-        assert.notEqual(readResult(id).value, 'elsewhere-secret');
+        assert.notEqual(readResult(id).value, 'cookie on https://elsewhere.test');
     },
 );
 
