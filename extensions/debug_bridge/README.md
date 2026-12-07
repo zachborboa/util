@@ -20,6 +20,7 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
   - Pages without a real origin (`file:`, `data:`, `about:blank`) can't be armed.
   - Click the icon again, or press Cancel on Chrome's debugging bar, to disarm.
 - Run an expression in that tab and print its result: `./eval.sh 'document.title'`, or pipe a longer script to `./eval.sh` on stdin
+- Run the tests with `scripts/debug_bridge_test.sh` from the repo root; they drive `js/background.js` against the real `server.php` with Chrome's APIs stubbed, so they need node and php but no browser.
 
 Commands get queued only as files under `$BRIDGE_DIR/commands`, never over HTTP, so a web page that finds the port can't run code through the bridge.
 

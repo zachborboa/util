@@ -18,6 +18,13 @@ repos:
     language: script
     files: 'extensions/google_calendar_workflow/js/.*'
     entry: scripts/google_calendar_move_to_date_test.sh
+  # Run the Debug Bridge tests whenever its extension or server changes.
+  - entry: scripts/debug_bridge_test.sh
+    files: 'extensions/debug_bridge/.*'
+    id: debug-bridge-test
+    language: script
+    name: debug-bridge-test
+    pass_filenames: false
   # Format staged JavaScript; style lives in .prettierrc.json and vendored libraries in .prettierignore.
   - additional_dependencies:
     - prettier@3.9.10
