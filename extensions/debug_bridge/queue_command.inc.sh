@@ -32,7 +32,11 @@ queue_command_and_print_result() {
 
     for ((elapsed = 0; elapsed < timeout_seconds * 10; elapsed++)); do
         if [[ -f "${result_file}" ]]; then
-            cat "${result_file}"
+            # Escape control characters as JSON \u escapes: the armed page shapes the result, and JSON.stringify leaves DEL and the C1 range raw for the terminal to act on.
+            perl \
+                -p \
+                -e 's/[\x00-\x09\x0b-\x1f\x7f]/sprintf("\\u%04x", ord($&))/ge; s/\xc2([\x80-\x9f])/sprintf("\\u%04x", ord($1))/ge' \
+                "${result_file}"
             echo
             return 0
         fi

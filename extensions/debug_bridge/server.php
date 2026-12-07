@@ -21,7 +21,15 @@ function log_line(string $message): void
 // Squeeze text onto one short line, so a long payload can't flood the console.
 function preview(string $text): string
 {
-    return substr(preg_replace('/\s+/', ' ', $text), 0, 120);
+    $one_line = preg_replace('/\s+/', ' ', $text);
+
+    // Escape control characters, the two-byte C1 range included: the armed page shapes result text, and a terminal can act on them.
+    $escaped = preg_replace_callback(
+        '/[\x00-\x1f\x7f]|\xc2[\x80-\x9f]/',
+        fn(array $match): string => sprintf('\\u%04x', ord(substr($match[0], -1))),
+        $one_line,
+    );
+    return substr($escaped, 0, 120);
 }
 
 // Check the extension's signature over text in constant time.
