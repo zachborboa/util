@@ -19,6 +19,7 @@ const BRIDGE_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'
 const BRIDGE_TOKEN = 'ab'.repeat(32);
 const ARMED_ORIGIN = 'https://armed.test';
 const ARMED_TAB_ID = 7;
+const MAIN_FRAME_ID = 'main-frame';
 
 const bridgeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'debug-bridge-test-'));
 let serverProcess = null;
@@ -60,11 +61,19 @@ function loadExtension() {
         'baseUrl': serverUrl,
         'detached': false,
         'evaluated': [],
+        'eventListeners': [],
         'local': { 'paired': true, 'pairingToken': BRIDGE_TOKEN },
         'onEvaluated': null,
+        'pageId': 1,
         'pageOrigin': ARMED_ORIGIN,
         'session': {},
     };
+
+    // Load a new page in the tab, which Chrome gives a context of its own.
+    function navigate(origin) {
+        state.pageId++;
+        state.pageOrigin = origin;
+    }
 
     function storageArea(backing) {
         return {
@@ -92,9 +101,38 @@ function loadExtension() {
                 state.detached = true;
             },
             'onDetach': listener,
-            'onEvent': listener,
+            'onEvent': {
+                'addListener': (eventListener) => {
+                    state.eventListeners.push(eventListener);
+                },
+                'removeListener': (eventListener) => {
+                    state.eventListeners.splice(state.eventListeners.indexOf(eventListener), 1);
+                },
+            },
             'sendCommand': async (target, method, params) => {
+                const pageContextId = 'page-' + state.pageId;
+                if (method === 'Page.getFrameTree') {
+                    return { 'frameTree': { 'frame': { 'id': MAIN_FRAME_ID } } };
+                } else if (method === 'Runtime.enable') {
+                    // Report the page's context before answering, as Chrome does.
+                    const context = {
+                        'auxData': { 'frameId': MAIN_FRAME_ID, 'isDefault': true },
+                        'origin': state.pageOrigin,
+                        'uniqueId': pageContextId,
+                    };
+                    for (const eventListener of [...state.eventListeners]) {
+                        eventListener(target, 'Runtime.executionContextCreated', { 'context': context });
+                    }
+                    return {};
+                } else if (method === 'Runtime.disable') {
+                    return {};
+                }
+
+                // Refuse an evaluation pinned to a page the tab has left, as Chrome does.
                 state.evaluated.push(params.expression);
+                if (params.uniqueContextId !== undefined && params.uniqueContextId !== pageContextId) {
+                    throw new Error('uniqueContextId not found');
+                }
 
                 // Run the expression for real against a page model of whichever site the tab is on, so a test can tell which site ran it.
                 const page = {
@@ -140,7 +178,7 @@ function loadExtension() {
 
     // Arm the tab only after loading: the script's own poll loop would otherwise run against the server alongside the test.
     state.session.armedTab = { 'expiresAt': Date.now() + 60 * 1000, 'origin': ARMED_ORIGIN, 'tabId': ARMED_TAB_ID };
-    return { 'runNextCommand': vm.runInContext('runNextCommand', context), 'state': state };
+    return { 'navigate': navigate, 'runNextCommand': vm.runInContext('runNextCommand', context), 'state': state };
 }
 
 // Queue a command file the way eval.sh does, with an id that sorts after any earlier one.
@@ -231,7 +269,7 @@ test('command never runs on the site the page navigates to mid-command', async (
     // Model real Chrome: once the page starts navigating, the debugger holds each later evaluation and runs it on the new document.
     // Start the navigation as the extension's first evaluation returns, so any evaluation after it lands on the new site.
     extension.state.onEvaluated = () => {
-        extension.state.pageOrigin = 'https://elsewhere.test';
+        extension.navigate('https://elsewhere.test');
     };
     const id = queueCommand('document.cookie');
     await extension.runNextCommand(ARMED_TAB_ID);
