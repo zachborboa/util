@@ -64,6 +64,7 @@ function loadExtension() {
         'eventListeners': [],
         'local': { 'paired': true, 'pairingToken': BRIDGE_TOKEN },
         'onEvaluated': null,
+        'pageGlobals': {},
         'pageId': 1,
         'pageOrigin': ARMED_ORIGIN,
         'session': {},
@@ -136,6 +137,7 @@ function loadExtension() {
 
                 // Run the expression for real against a page model of whichever site the tab is on, so a test can tell which site ran it.
                 const page = {
+                    ...state.pageGlobals,
                     'document': { 'cookie': 'cookie on ' + state.pageOrigin, 'title': 'title on ' + state.pageOrigin },
                     'location': { 'href': state.pageOrigin + '/', 'origin': state.pageOrigin },
                 };
@@ -274,6 +276,28 @@ test('command never runs on the site the page navigates to mid-command', async (
     const id = queueCommand('document.cookie');
     await extension.runNextCommand(ARMED_TAB_ID);
     assert.notEqual(readResult(id).value, 'cookie on https://elsewhere.test');
+});
+
+test('command that throws still reports the page it ran on', async () => {
+    const extension = loadExtension();
+    const id = queueCommand('missingFunction()');
+    await extension.runNextCommand(ARMED_TAB_ID);
+    assert.equal(readResult(id).url, ARMED_ORIGIN + '/');
+    assert.match(readResult(id).error, /missingFunction/);
+});
+
+test("page's own eval never sees the command source", async () => {
+    const extension = loadExtension();
+    const seenByPage = [];
+    extension.state.pageGlobals = {
+        'eval': (source) => {
+            seenByPage.push(source);
+        },
+    };
+    const id = queueCommand('document.title');
+    await extension.runNextCommand(ARMED_TAB_ID);
+    assert.equal(readResult(id).value, 'title on ' + ARMED_ORIGIN);
+    assert.deepEqual(seenByPage, []);
 });
 
 test('forged command never gets the extension to sign a result the real server saves', async () => {

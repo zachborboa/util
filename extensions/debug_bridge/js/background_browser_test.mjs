@@ -10,9 +10,8 @@
 //   navigation starts after the first evaluation (the site check): 0 of 80 ran on the new site; the detach beat the held command
 //   navigation starts after the second evaluation (just before the command): 60 of 60 ran on the new site
 //   page navigates on its own timer: 1 of 480 ran on the new site
-// Results with both in one evaluation, one run on 2026-12-07, same Chrome: 0 runs on the new site in every test.
-// Chrome holds an evaluation sent while a navigation is pending and runs it on the new document once it commits.
-// The second-evaluation test now never navigates, since runCommand makes one evaluation; it guards against a split coming back.
+// Results with each evaluation pinned to the checked page's context, one run on 2026-12-07, same Chrome: 0 runs on the new site in every test.
+// Chrome holds an evaluation sent while a navigation is pending and runs it on the new document once it commits, unless it's pinned.
 
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -98,11 +97,12 @@ async function runTrial(siteB, navigation, code) {
             const realEvaluateInTab = globalThis.realEvaluateInTab ?? evaluateInTab;
             globalThis.realEvaluateInTab = realEvaluateInTab;
             let evaluationCount = 0;
-            evaluateInTab = async (evaluateTabId, expression) => {
-                const response = await realEvaluateInTab(evaluateTabId, expression);
+            // Forward every argument, so the wrapper can't strip one the extension passes, such as the page pin.
+            evaluateInTab = async (...evaluateArgs) => {
+                const response = await realEvaluateInTab(...evaluateArgs);
                 evaluationCount++;
                 if (evaluationCount === navigation.afterEvaluation) {
-                    await realEvaluateInTab(evaluateTabId, navigate);
+                    await realEvaluateInTab(tabId, navigate, null);
                 }
                 return response;
             };
@@ -114,6 +114,7 @@ async function runTrial(siteB, navigation, code) {
                         ') { ' +
                         navigate +
                         '; } else { setTimeout(spin, 0); } })(); })()',
+                    null,
                 );
             }
             try {
@@ -196,6 +197,12 @@ test('multi-line command with a promise runs on a site that blocks eval', { 'ski
     const code = 'const title = document.title;\nPromise.resolve(title + " via " + location.origin);';
     const result = await runTrial(crossSiteB, {}, code);
     assert.deepEqual(result, { 'url': siteA + '/', 'value': 'A via ' + siteA });
+});
+
+test('command that throws still reports the page it ran on', { 'skip': skipReason }, async () => {
+    const result = await runTrial(crossSiteB, {}, 'missingFunction()');
+    assert.equal(result.url, siteA + '/');
+    assert.match(result.error, /missingFunction is not defined/);
 });
 
 test(

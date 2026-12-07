@@ -16,7 +16,7 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
   - The tab's own console logs a green line when the link comes up and an amber one if the server drops.
   - The tab can sit in the background; commands still run in it.
   - Only the armed tab runs commands, and the arm lapses on its own after a while, when the tab closes or when it leaves the site it was armed on.
-  - Each command checks that the tab is still on the armed site in the same step that runs it, so a command already on its way when the tab navigates away gets refused instead of running on the new site.
+  - Each command checks that the tab is still on the armed site and runs pinned to the page it checked, so a command already on its way when the tab navigates away gets refused instead of running on the new site.
   - Pages without a real origin (`file:`, `data:`, `about:blank`) can't be armed.
   - Click the icon again, or press Cancel on Chrome's debugging bar, to disarm.
 - Run an expression in that tab and print its result: `./eval.sh 'document.title'`, or pipe a longer script to `./eval.sh` on stdin

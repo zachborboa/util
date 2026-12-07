@@ -36,13 +36,17 @@ const ARMED_CONNECTED_BADGE = {
 let debugBridgePolling = false;
 
 // Evaluate through the debugger protocol: extension code can't eval, and the page's own policy blocks injected scripts.
-async function evaluateInTab(tabId, code) {
+// Pin the evaluation to one page by its context's uniqueId, or pass null to run in whichever page the tab shows.
+async function evaluateInTab(tabId, code, uniqueContextId) {
+    // Refuse a missing pin rather than run unpinned: a caller that forgot it would quietly lose the page check.
+    const params = { 'awaitPromise': true, 'expression': code, 'returnByValue': true };
+    if (uniqueContextId === undefined) {
+        throw new Error('evaluateInTab needs a page context id, or null to run unpinned');
+    } else if (uniqueContextId !== null) {
+        params.uniqueContextId = uniqueContextId;
+    }
     try {
-        const response = await chrome.debugger.sendCommand({ 'tabId': tabId }, 'Runtime.evaluate', {
-            'awaitPromise': true,
-            'expression': code,
-            'returnByValue': true,
-        });
+        const response = await chrome.debugger.sendCommand({ 'tabId': tabId }, 'Runtime.evaluate', params);
         if (response.exceptionDetails !== undefined) {
             const exception = response.exceptionDetails.exception;
             return { 'error': exception !== undefined ? exception.description : response.exceptionDetails.text };
@@ -51,6 +55,40 @@ async function evaluateInTab(tabId, code) {
     } catch (error) {
         return { 'error': error.message };
     }
+}
+
+// Find the context of the page the tab shows, which Chrome reports while Runtime.enable runs, so a command can be pinned to that one page.
+// Turn Runtime off again right away, so the page's console traffic never streams to this worker.
+async function getPageContext(tabId) {
+    const target = { 'tabId': tabId };
+    const contexts = [];
+    function collectContext(source, method, params) {
+        if (source.tabId !== tabId) {
+            return;
+        } else if (method !== 'Runtime.executionContextCreated') {
+            return;
+        }
+        contexts.push(params.context);
+    }
+
+    chrome.debugger.onEvent.addListener(collectContext);
+    let mainFrameId;
+    try {
+        const response = await chrome.debugger.sendCommand(target, 'Page.getFrameTree');
+        mainFrameId = response.frameTree.frame.id;
+        await chrome.debugger.sendCommand(target, 'Runtime.enable');
+        await chrome.debugger.sendCommand(target, 'Runtime.disable');
+    } catch (error) {
+        return null;
+    } finally {
+        chrome.debugger.onEvent.removeListener(collectContext);
+    }
+    for (const context of contexts) {
+        if (context.auxData.frameId === mainFrameId && context.auxData.isDefault) {
+            return context;
+        }
+    }
+    return null;
 }
 
 // Make the pairing token once per install; the user saves it from the options page into the file start_server.sh reads.
@@ -155,28 +193,19 @@ async function runCommand(tabId, command) {
         return { 'error': 'refused: another tab is armed now' };
     }
 
-    // Check the tab's site in the same evaluation that runs the command: the navigation listener disarms asynchronously,
-    // and Chrome runs an evaluation sent during a navigation on the new page, so a separate check can pass on the old one.
-    const outcome = await evaluateInTab(tabId, buildSiteCheckedCommand(armedTab.origin, command.code));
-    if (outcome.error !== undefined) {
-        return outcome;
-    } else if (outcome.value.leftArmedSite) {
+    // Pin the command to the page whose site gets checked: the navigation listener disarms asynchronously, and Chrome runs an evaluation sent
+    // mid-navigation on the new page, but refuses a pinned one once its page is gone.
+    const pageContext = await getPageContext(tabId);
+    if (pageContext === null) {
+        return { 'error': "refused: couldn't find the page in the tab" };
+    } else if (pageContext.origin !== armedTab.origin) {
         console.warn('Debug Bridge: refused a command after the tab left the armed site');
         await disarm(tabId);
         return { 'error': 'refused: the tab left the site it was armed on, so it was disarmed' };
     }
-    return { 'url': outcome.value.url, 'value': outcome.value.value };
-}
-
-// Build one expression that checks the site, reads the URL and starts the command in a single task, which no navigation can split.
-// Read location.origin, which the page can't redefine; run the code through indirect eval, which keeps it global code whose last statement is the result.
-function buildSiteCheckedCommand(armedOrigin, code) {
-    return `(async () => {
-    if (location.origin !== ${JSON.stringify(armedOrigin)}) {
-        return { 'leftArmedSite': true };
-    }
-    return { 'leftArmedSite': false, 'url': location.href, 'value': await (0, eval)(${JSON.stringify(code)}) };
-})()`;
+    const location = await evaluateInTab(tabId, 'location.href', pageContext.uniqueId);
+    const result = await evaluateInTab(tabId, command.code, pageContext.uniqueId);
+    return { 'url': location.value, ...result };
 }
 
 // Treat the install as paired once a command carries a valid signature: nothing else proves the user saved the token file.
@@ -278,7 +307,7 @@ async function logConnectionInTab(tabId, connected) {
         ? '%c🟢 Debug Bridge: connected to the server'
         : '%c🟠 Debug Bridge: lost the server; waiting for it to come back';
     const style = connected ? 'color: #16a34a; font-weight: bold' : 'color: #f59e0b; font-weight: bold';
-    await evaluateInTab(tabId, 'console.log(' + JSON.stringify(message) + ', ' + JSON.stringify(style) + ')');
+    await evaluateInTab(tabId, 'console.log(' + JSON.stringify(message) + ', ' + JSON.stringify(style) + ')', null);
 }
 
 function sleep(ms) {
