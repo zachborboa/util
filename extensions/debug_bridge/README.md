@@ -21,6 +21,7 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
   - Click the icon again, or press Cancel on Chrome's debugging bar, to disarm.
 - Run an expression in that tab and print its result: `./eval.sh 'document.title'`, or pipe a longer script to `./eval.sh` on stdin
 - Run the tests with `scripts/debug_bridge_test.sh` from the repo root; they drive `js/background.js` against the real `server.php` with Chrome's APIs stubbed, so they need node and php but no browser.
+  - Race the site check against real navigations with `js/background_browser_test.mjs`, which needs Chrome for Testing and puppeteer-core, so it skips itself unless `CHROME_PATH` and `PUPPETEER_DIR` are set; its header records the last local results.
 
 Commands get queued only as files under `$BRIDGE_DIR/commands`, never over HTTP, so a web page that finds the port can't run code through the bridge.
 
