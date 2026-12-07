@@ -137,6 +137,20 @@ async function runCommand(tabId, command) {
         };
     }
     await chrome.storage.local.set({ 'lastIssuedAt': command.issuedAt, 'paired': true });
+
+    // Check the tab's site right before running: the navigation listener disarms asynchronously, so a command in flight can outrun it.
+    // Read location.origin, which the page can't redefine.
+    const armedTab = await getArmedTab();
+    const origin = await evaluateInTab(tabId, 'location.origin');
+    if (armedTab === null) {
+        return { 'error': 'refused: the tab is no longer armed' };
+    } else if (armedTab.tabId !== tabId) {
+        return { 'error': 'refused: another tab is armed now' };
+    } else if (origin.value !== armedTab.origin) {
+        console.warn('Debug Bridge: refused a command after the tab left the armed site');
+        await disarm(tabId);
+        return { 'error': 'refused: the tab left the site it was armed on, so it was disarmed' };
+    }
     const location = await evaluateInTab(tabId, 'location.href');
     const result = await evaluateInTab(tabId, command.code);
     return { 'url': location.value, ...result };
@@ -168,6 +182,13 @@ async function getArmedTab() {
 
 // Attach the debugger for the whole arm: commands then skip a per-command attach, and the open session keeps this worker alive between polls.
 async function arm(tab) {
+    // Refuse a page without a real origin (file:, data:, about:blank): all of them share "null", so the site checks couldn't tell them apart.
+    const origin = new URL(tab.url).origin;
+    if (origin === 'null') {
+        console.warn('Debug Bridge: refused to arm a page without an origin: ' + tab.url);
+        return;
+    }
+
     const target = { 'tabId': tab.id };
     try {
         await chrome.debugger.attach(target, '1.3');
@@ -181,7 +202,7 @@ async function arm(tab) {
     await chrome.storage.session.set({
         'armedTab': {
             'expiresAt': Date.now() + ARM_DURATION_MS,
-            'origin': new URL(tab.url).origin,
+            'origin': origin,
             'tabId': tab.id,
         },
     });
