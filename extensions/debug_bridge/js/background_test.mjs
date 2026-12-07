@@ -62,6 +62,7 @@ function loadExtension() {
         'evaluated': [],
         'local': { 'paired': true, 'pairingToken': BRIDGE_TOKEN },
         'pageOrigin': ARMED_ORIGIN,
+        'runInPage': null,
         'session': {},
     };
 
@@ -94,7 +95,11 @@ function loadExtension() {
             'onEvent': listener,
             'sendCommand': async (target, method, params) => {
                 state.evaluated.push(params.expression);
-                if (params.expression === 'location.origin') {
+
+                // Hand the expression to the test's own page model, when it sets one.
+                if (state.runInPage !== null) {
+                    return state.runInPage(params.expression);
+                } else if (params.expression === 'location.origin') {
                     return { 'result': { 'value': state.pageOrigin } };
                 } else if (params.expression === 'location.href') {
                     return { 'result': { 'value': state.pageOrigin + '/' } };
@@ -211,6 +216,40 @@ test('command after the tab leaves the armed site is refused and disarms', async
     assert.equal(extension.state.detached, true);
     assert.equal(extension.state.session.armedTab, undefined);
 });
+
+// TODO: Drop the todo flag once runCommand checks the site and runs the command in one evaluation.
+
+test(
+    'command never runs on the site the page navigates to mid-command',
+    { 'todo': 'site check and command run as separate evaluations' },
+    async () => {
+        const extension = loadExtension();
+        const elsewherePage = {
+            'document': { 'cookie': 'elsewhere-secret' },
+            'location': { 'href': 'https://elsewhere.test/', 'origin': 'https://elsewhere.test' },
+        };
+        let page = {
+            'document': { 'cookie': 'armed-secret' },
+            'location': { 'href': ARMED_ORIGIN + '/', 'origin': ARMED_ORIGIN },
+        };
+
+        // Model real Chrome: once the page starts navigating, the debugger holds each later evaluation and runs it on the new document.
+        // Start the navigation as the extension's first evaluation returns, the earliest gap a separate command evaluation leaves.
+        extension.state.runInPage = (expression) => {
+            let response;
+            try {
+                response = { 'result': { 'value': vm.runInNewContext(expression, page) } };
+            } catch (error) {
+                response = { 'exceptionDetails': { 'text': error.message } };
+            }
+            page = elsewherePage;
+            return response;
+        };
+        const id = queueCommand('document.cookie');
+        await extension.runNextCommand(ARMED_TAB_ID);
+        assert.notEqual(readResult(id).value, 'elsewhere-secret');
+    },
+);
 
 test('eval.sh prints control characters from the page as escapes', async () => {
     // Play the server: answer the command eval.sh queues with a result carrying C0, DEL and C1 controls.
