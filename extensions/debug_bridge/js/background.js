@@ -93,6 +93,16 @@ async function signText(pairingToken, text) {
     return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// Check the server's signature over text, or return false when the signature is missing or malformed.
+async function isSignedByServer(pairingToken, text, signatureHex) {
+    const signature = hexToBytes(signatureHex);
+    if (signature === null) {
+        return false;
+    }
+    const key = await importPairingKey(pairingToken);
+    return crypto.subtle.verify('HMAC', key, signature, new TextEncoder().encode(text));
+}
+
 // Check the server's signature over the command.
 // Let crypto.subtle.verify compare, since it runs in constant time.
 async function hasValidSignature(command, pairingToken) {
@@ -263,7 +273,7 @@ function sleep(ms) {
 }
 
 // Run the next queued command, if there is one, and return how long to wait before asking again.
-// Count the server as connected only when it accepts the signed poll: it checks the signature before answering 200 or 204.
+// Count the server as connected only when its answer carries the pairing token's signature: any program on the port can answer 200 or 204.
 async function runNextCommand(tabId) {
     try {
         const pairingToken = await getPairingToken();
@@ -280,11 +290,14 @@ async function runNextCommand(tabId) {
             await forgetPairing();
             return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         } else if (response.status === 204) {
-            return { 'connected': true, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+            const idleSignature = response.headers.get('X-Debug-Bridge-Signature');
+            const signedIdle = await isSignedByServer(pairingToken, 'idle\n' + signedAt, idleSignature);
+            return { 'connected': signedIdle, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         } else if (response.status !== 200) {
             return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         }
         const command = await response.json();
+        const signedCommand = await hasValidSignature(command, pairingToken);
         const result = await runCommand(tabId, command);
 
         // Sign the result, so the server saves only what this extension sent.
@@ -295,7 +308,7 @@ async function runNextCommand(tabId) {
             'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Signature': resultSignature },
             'method': 'POST',
         });
-        return { 'connected': true, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+        return { 'connected': signedCommand, 'delayMs': DEBUG_BRIDGE_POLL_MS };
     } catch (error) {
         return { 'connected': false, 'delayMs': DEBUG_BRIDGE_RETRY_MS };
     }

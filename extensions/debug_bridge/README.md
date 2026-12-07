@@ -12,7 +12,7 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
 - Start the server with `./start_server.sh`; it runs until stopped.
 - Arm the tab to debug by clicking the extension's toolbar icon; Chrome shows its "started debugging this browser" bar.
   - The icon shows an amber `ON` while armed and waiting for the server.
-  - The icon turns to a green `LIVE` once the server answers its signed polls, so the terminal can reach the tab.
+  - The icon turns to a green `LIVE` once the server answers its signed polls with a signed reply, so the terminal can reach the tab and a program squatting on the port can't fake the green.
   - The tab's own console logs a green line when the link comes up and an amber one if the server drops.
   - The tab can sit in the background; commands still run in it.
   - Only the armed tab runs commands, and the arm lapses on its own after a while, when the tab closes or when it leaves the site it was armed on.

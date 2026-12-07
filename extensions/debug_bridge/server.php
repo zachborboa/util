@@ -114,6 +114,9 @@ if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $command_files = glob("{$bridge_dir}/commands/*.js");
     sort($command_files);
     if (count($command_files) === 0) {
+        // Sign the poll's own time under a distinct prefix, so the extension can tell this answer from a program on the port that echoes the request back.
+        $signed_at = explode('.', $_SERVER['HTTP_X_DEBUG_BRIDGE_AUTH'], 2)[0];
+        header('X-Debug-Bridge-Signature: ' . hash_hmac('sha256', "idle\n{$signed_at}", $bridge_token));
         http_response_code(204);
         exit;
     }
