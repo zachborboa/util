@@ -1,4 +1,5 @@
 // Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
+// Go up to the pull request's Conversation tab with U, from the whole diff or a commit range alike.
 const CURSOR_CLASS = 'base-github-pull-file-cursor';
 const FILE_SELECTOR = 'div[role="region"][id^="diff-"]:has([data-diff-header-wrapper])';
 const TOOLBAR_HEIGHT_PROPERTY = '--base-github-pull-file-cursor-toolbar-height';
@@ -47,6 +48,11 @@ function findTargetIndex(files, step) {
     return index + step;
 }
 
+// Strip the changes tab, and any commit range after it, leaving the pull request's own address.
+function goUpToPullRequest() {
+    location.assign(location.pathname.replace(/\/changes(\/.*)?$/, ''));
+}
+
 function moveCursor(step) {
     const files = [...document.querySelectorAll(FILE_SELECTOR)];
     if (files.length === 0) {
@@ -64,6 +70,7 @@ function moveCursor(step) {
 
 // "j" - Go to the next file.
 // "k" - Go to the start of the current file, or the previous file when already there.
+// "u" - Go up to the pull request's Conversation tab.
 function handleKeydown(event) {
     if (!isChangesPage()) {
         return;
@@ -81,6 +88,9 @@ function handleKeydown(event) {
     } else if (event.key === 'k') {
         event.preventDefault();
         moveCursor(-1);
+    } else if (event.key === 'u') {
+        event.preventDefault();
+        goUpToPullRequest();
     }
 }
 
