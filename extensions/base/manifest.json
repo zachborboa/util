@@ -1,15 +1,15 @@
 {
   "background": {
-    "service_worker": "js/background.js"
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
       "css": [
-        "css/gmail_style.css",
-        "css/gmail_fixed_width_text_style.css"
+        "gmail/classic_style/style.css",
+        "gmail/classic_style/fixed_width_text.css"
       ],
       "js": [
-        "js/content_script_gmail_hide_mobile_notifications_nag.js"
+        "gmail/hide_mobile_nag/content_script.js"
       ],
       "matches": [
         "https://mail.google.com/*"
@@ -17,10 +17,10 @@
     },
     {
       "css": [
-        "css/gmail_label_collapse__style.css"
+        "gmail/label_collapse/style.css"
       ],
       "js": [
-        "js/gmail_label_collapse__content_script.js"
+        "gmail/label_collapse/content_script.js"
       ],
       "matches": [
         "https://mail.google.com/mail/*"
@@ -28,11 +28,11 @@
     },
     {
       "css": [
-        "css/copy_link__style_gmail.css"
+        "google/copy_link/style_gmail.css"
       ],
       "js": [
-        "js/copy_link__content_script.js",
-        "js/copy_link__content_script_gmail.js"
+        "google/copy_link/content_script.js",
+        "google/copy_link/content_script_gmail.js"
       ],
       "matches": [
         "https://mail.google.com/*"
@@ -41,8 +41,8 @@
     },
     {
       "js": [
-        "js/copy_link__content_script.js",
-        "js/copy_link__content_script_docs.js"
+        "google/copy_link/content_script.js",
+        "google/copy_link/content_script_docs.js"
       ],
       "matches": [
         "https://docs.google.com/*"
@@ -51,7 +51,7 @@
     },
     {
       "js": [
-        "js/content_script_github_pull_commit_range.js"
+        "github/pull_commit_range/content_script.js"
       ],
       "matches": [
         "https://github.com/*/*/pull/*/changes/*..*"
@@ -60,7 +60,7 @@
     },
     {
       "js": [
-        "js/content_script_github_pull_lgtm.js"
+        "github/pull_lgtm/content_script.js"
       ],
       "matches": [
         "https://github.com/*/*/pull/*"
@@ -68,18 +68,7 @@
     },
     {
       "js": [
-        "js/content_script_github_pull_draft_reviewers_warning.js"
-      ],
-      "matches": [
-        "https://github.com/*/*/pull/*"
-      ]
-    },
-    {
-      "css": [
-        "css/github_pull_file_cursor__style.css"
-      ],
-      "js": [
-        "js/content_script_github_pull_file_cursor.js"
+        "github/pull_draft_reviewers_warning/content_script.js"
       ],
       "matches": [
         "https://github.com/*/*/pull/*"
@@ -87,7 +76,18 @@
     },
     {
       "css": [
-        "css/github_stack_banner__style.css"
+        "github/pull_file_cursor/style.css"
+      ],
+      "js": [
+        "github/pull_file_cursor/content_script.js"
+      ],
+      "matches": [
+        "https://github.com/*/*/pull/*"
+      ]
+    },
+    {
+      "css": [
+        "github/stack_banner/style.css"
       ],
       "matches": [
         "https://github.com/*"
@@ -95,7 +95,7 @@
     },
     {
       "js": [
-        "js/content_script_github_notifications_done_merged.js"
+        "github/notifications_done_merged/content_script.js"
       ],
       "matches": [
         "https://github.com/*"
@@ -103,8 +103,8 @@
     },
     {
       "js": [
-        "js/open_clicks_in_background_tabs__content_script.js",
-        "js/example__content_script.js"
+        "any_site/open_clicks_in_background_tabs/content_script.js",
+        "any_site/open_clicks_in_background_tabs/content_script_example.js"
       ],
       "matches": [
         "https://example.com/*"
