@@ -6,6 +6,12 @@ function isDraft() {
     return document.querySelector('[data-component="StateLabel"][data-status="draft"]') !== null;
 }
 
+// Skip a code owner GitHub holds back until the pull request is ready; the sidebar lists them, but their request hasn't gone out yet.
+function isDeferredCodeOwner(reviewersForm, reviewer) {
+    const deferredId = 'deferred-code-owner-rr-for-' + reviewer.dataset.assigneeName;
+    return reviewersForm.querySelector('#' + CSS.escape(deferredId)) !== null;
+}
+
 // Count people and teams only; the sidebar lists Copilot too, but Copilot has no review queue to miss the pull request in.
 function hasHumanReviewer() {
     const reviewersForm = document.querySelector('form[aria-label="Select reviewers"]');
@@ -14,6 +20,8 @@ function hasHumanReviewer() {
     }
     for (const reviewer of reviewersForm.querySelectorAll('[data-assignee-name]')) {
         if (reviewer.dataset.hovercardType === 'copilot') {
+            continue;
+        } else if (isDeferredCodeOwner(reviewersForm, reviewer)) {
             continue;
         }
         return true;
