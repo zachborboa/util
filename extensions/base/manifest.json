@@ -76,6 +76,17 @@
     },
     {
       "css": [
+        "css/github_pull_file_cursor__style.css"
+      ],
+      "js": [
+        "js/content_script_github_pull_file_cursor.js"
+      ],
+      "matches": [
+        "https://github.com/*/*/pull/*"
+      ]
+    },
+    {
+      "css": [
         "css/github_stack_banner__style.css"
       ],
       "matches": [

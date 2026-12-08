@@ -1,0 +1,87 @@
+// Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
+const CURSOR_CLASS = 'base-github-pull-file-cursor';
+const FILE_SELECTOR = 'div[role="region"][id^="diff-"]:has([data-diff-header-wrapper])';
+const TOOLBAR_HEIGHT_PROPERTY = '--base-github-pull-file-cursor-toolbar-height';
+
+// Treat a file whose top sits this close to the toolbar as scrolled to its start, absorbing subpixel scroll rounding.
+const AT_START_TOLERANCE_PX = 2;
+
+// Match the changes page only; this script also loads on the other pull request tabs so it survives GitHub's in-page navigation.
+function isChangesPage() {
+    return /^\/[^/]+\/[^/]+\/pull\/\d+\/changes/.test(location.pathname);
+}
+
+// Leave the keys to whatever the reviewer is typing into: a comment box, the file filter, a review dialog.
+function isTypingTarget(element) {
+    if (element.isContentEditable) {
+        return true;
+    }
+    return element.closest('input, textarea, select') !== null;
+}
+
+// Read the toolbar height from the stylesheet, which also uses it to scroll each file clear of the toolbar.
+function readToolbarHeight() {
+    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(TOOLBAR_HEIGHT_PROPERTY));
+}
+
+// Find the file being read: the first one still showing below the toolbar, wherever the reviewer scrolled.
+function findCurrentFileIndex(files, toolbarHeight) {
+    for (let index = 0; index < files.length; index++) {
+        if (files[index].getBoundingClientRect().bottom > toolbarHeight) {
+            return index;
+        }
+    }
+    return files.length - 1;
+}
+
+// Pick the file a key press goes to, so K first returns to the start of a file the reviewer is partway through.
+function findTargetIndex(files, step) {
+    const toolbarHeight = readToolbarHeight();
+    const index = findCurrentFileIndex(files, toolbarHeight);
+    const offset = files[index].getBoundingClientRect().top - toolbarHeight;
+    if (step > 0 && offset > AT_START_TOLERANCE_PX) {
+        return index;
+    } else if (step < 0 && offset < -AT_START_TOLERANCE_PX) {
+        return index;
+    }
+    return index + step;
+}
+
+function moveCursor(step) {
+    const files = [...document.querySelectorAll(FILE_SELECTOR)];
+    if (files.length === 0) {
+        return;
+    }
+
+    const targetIndex = Math.min(Math.max(findTargetIndex(files, step), 0), files.length - 1);
+    const targetFile = files[targetIndex];
+    for (const file of document.querySelectorAll(`.${CURSOR_CLASS}`)) {
+        file.classList.remove(CURSOR_CLASS);
+    }
+    targetFile.classList.add(CURSOR_CLASS);
+    targetFile.scrollIntoView({ block: 'start' });
+}
+
+// "j" - Go to the next file.
+// "k" - Go to the start of the current file, or the previous file when already there.
+function handleKeydown(event) {
+    if (!isChangesPage()) {
+        return;
+    } else if (event.defaultPrevented) {
+        return;
+    } else if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+    } else if (isTypingTarget(event.target)) {
+        return;
+    }
+
+    if (event.key === 'j') {
+        event.preventDefault();
+        moveCursor(1);
+    } else if (event.key === 'k') {
+        event.preventDefault();
+        moveCursor(-1);
+    }
+}
+
+document.addEventListener('keydown', handleKeydown);

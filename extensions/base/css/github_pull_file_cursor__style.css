@@ -1,0 +1,11 @@
+/* Clear GitHub's sticky toolbar, which covers the top of the viewport once the page scrolls. */
+:root {
+  --base-github-pull-file-cursor-toolbar-height: 64px;
+}
+
+/* Outline the file the J and K keys went to. */
+.base-github-pull-file-cursor {
+  outline: 2px solid var(--fgColor-accent, #0969da);
+  outline-offset: 2px;
+  scroll-margin-top: var(--base-github-pull-file-cursor-toolbar-height);
+}
