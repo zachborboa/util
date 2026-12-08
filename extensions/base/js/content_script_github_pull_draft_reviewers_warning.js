@@ -8,10 +8,15 @@ function isDraft() {
 
 // Count people and teams only; the sidebar lists Copilot too, but Copilot has no review queue to miss the pull request in.
 function hasHumanReviewer() {
-    for (const reviewer of document.querySelectorAll('form[aria-label="Select reviewers"] [data-assignee-name]')) {
-        if (reviewer.dataset.hovercardType !== 'copilot') {
-            return true;
+    const reviewersForm = document.querySelector('form[aria-label="Select reviewers"]');
+    if (reviewersForm === null) {
+        return false;
+    }
+    for (const reviewer of reviewersForm.querySelectorAll('[data-assignee-name]')) {
+        if (reviewer.dataset.hovercardType === 'copilot') {
+            continue;
         }
+        return true;
     }
     return false;
 }
