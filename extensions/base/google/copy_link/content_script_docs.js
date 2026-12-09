@@ -79,8 +79,10 @@ function main() {
     // Re-place the box whenever "Hide the menus" toggles, which resizes the
     // header block holding the title bar, menus and toolbar.
     var menusShownTop = emailUrlContainer.style.top;
+    var menusShownWidth = emailUrlInput.style.width;
+    var menusShownFieldSizing = emailUrlInput.style.fieldSizing;
     new ResizeObserver(function () {
-        layOutLinkBox(emailUrlContainer, menusShownTop);
+        layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing);
     }).observe(document.querySelector('#docs-chrome'));
 
     // Poll, since Docs rewrites the anchor without firing "hashchange" and the
@@ -91,14 +93,19 @@ function main() {
 }
 
 // Drop the box below the toolbar while the menus are hidden, since the toolbar
-// then rises into the title bar the box normally sits over.
-function layOutLinkBox(emailUrlContainer, menusShownTop) {
+// then rises into the title bar the box normally sits over. Widen it there to
+// show the whole link; the container's right offset keeps its right edge put.
+function layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing) {
     var docsHeader = document.querySelector('#docs-header');
     if (getComputedStyle(docsHeader).display !== 'none') {
         emailUrlContainer.style.top = menusShownTop;
+        emailUrlInput.style.width = menusShownWidth;
+        emailUrlInput.style.fieldSizing = menusShownFieldSizing;
     } else {
         var toolbarBottom = document.querySelector('#docs-chrome').getBoundingClientRect().bottom;
         emailUrlContainer.style.top = toolbarBottom + LINK_BOX_GAP_BELOW_TOOLBAR_PX + 'px';
+        emailUrlInput.style.width = 'auto';
+        emailUrlInput.style.fieldSizing = 'content';
     }
 }
 
