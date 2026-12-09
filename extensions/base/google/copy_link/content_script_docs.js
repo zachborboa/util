@@ -80,7 +80,7 @@ function main() {
     // header block holding the title bar, menus and toolbar.
     var menusShownTop = emailUrlContainer.style.top;
     new ResizeObserver(function () {
-        placeLinkBox(emailUrlContainer, menusShownTop);
+        layOutLinkBox(emailUrlContainer, menusShownTop);
     }).observe(document.querySelector('#docs-chrome'));
 
     // Poll, since Docs rewrites the anchor without firing "hashchange" and the
@@ -92,7 +92,7 @@ function main() {
 
 // Drop the box below the toolbar while the menus are hidden, since the toolbar
 // then rises into the title bar the box normally sits over.
-function placeLinkBox(emailUrlContainer, menusShownTop) {
+function layOutLinkBox(emailUrlContainer, menusShownTop) {
     var docsHeader = document.querySelector('#docs-header');
     if (getComputedStyle(docsHeader).display !== 'none') {
         emailUrlContainer.style.top = menusShownTop;
