@@ -1,5 +1,6 @@
 // Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
 // Frame the file being read as the page scrolls, so the reviewer always sees which file J and K count from.
+// Mark the framed file as viewed and move on with M, so a review is one key per file.
 // Go up to the pull request's Conversation tab with U, from the whole diff or a commit range alike.
 const CURSOR_CLASS = 'base-github-pull-file-cursor';
 const FILE_SELECTOR = 'div[role="region"][id^="diff-"]:has([data-diff-header-wrapper])';
@@ -126,8 +127,45 @@ function scheduleMarkCurrentFile() {
     });
 }
 
+// Find the toggle GitHub puts in a file's header to mark the file viewed.
+function findViewedButton(file) {
+    for (const button of file.querySelectorAll('[data-diff-header-wrapper] button[aria-pressed]')) {
+        if (button.textContent.trim() === 'Viewed') {
+            return button;
+        }
+    }
+    return null;
+}
+
+// Mark the framed file as viewed, then go to the next file, staying put on the last one.
+function markViewedAndAdvance() {
+    const files = [...document.querySelectorAll(FILE_SELECTOR)];
+    if (files.length === 0) {
+        return;
+    }
+
+    const index = findCursorIndex(files, readToolbarHeight());
+    const nextFile = files[index + 1];
+    const viewedButton = findViewedButton(files[index]);
+    if (viewedButton === null) {
+        return;
+    } else if (viewedButton.getAttribute('aria-pressed') === 'false') {
+        viewedButton.click();
+    }
+
+    if (nextFile === undefined) {
+        return;
+    }
+
+    // Scroll a frame later, once GitHub has collapsed the viewed file and pulled the next one up.
+    requestAnimationFrame(function () {
+        scrollToFile(nextFile);
+    });
+}
+
 // "j" - Go to the next file.
 // "k" - Go to the start of the current file, or the previous file when already there.
+// "m" - Mark the current file viewed and go to the next file.
 // "u" - Go up to the pull request's Conversation tab.
 function handleKeydown(event) {
     if (!isChangesPage()) {
@@ -146,6 +184,9 @@ function handleKeydown(event) {
     } else if (event.key === 'k') {
         event.preventDefault();
         moveCursor(-1);
+    } else if (event.key === 'm') {
+        event.preventDefault();
+        markViewedAndAdvance();
     } else if (event.key === 'u') {
         event.preventDefault();
         goUpToPullRequest();
