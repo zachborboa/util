@@ -1,6 +1,6 @@
 // Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
 // Frame the file being read as the page scrolls or the reviewer clicks into one, so the reviewer always sees which file J and K count from.
-// Mark the framed file as viewed and move on with M, so a review is one key per file.
+// Mark the framed file as viewed and move on to the next unviewed file with M, so a review is one key per file.
 // Go up to the pull request's Conversation tab with U, from the whole diff or a commit range alike.
 const CURSOR_CLASS = 'base-github-pull-file-cursor';
 const FILE_SELECTOR = 'div[role="region"][id^="diff-"]:has([data-diff-header-wrapper])';
@@ -154,7 +154,20 @@ function findViewedButton(file) {
     return null;
 }
 
-// Mark the framed file as viewed, then go to the next file, staying put on the last one.
+// Find the first file after the given index still waiting on review, skipping files already marked viewed.
+function findNextUnviewedFile(files, index) {
+    for (const file of files.slice(index + 1)) {
+        const viewedButton = findViewedButton(file);
+        if (viewedButton === null) {
+            continue;
+        } else if (viewedButton.getAttribute('aria-pressed') === 'false') {
+            return file;
+        }
+    }
+    return undefined;
+}
+
+// Mark the framed file as viewed, then go to the next unviewed file, staying put when none is left below.
 function markViewedAndAdvance() {
     const files = [...document.querySelectorAll(FILE_SELECTOR)];
     if (files.length === 0) {
@@ -162,7 +175,7 @@ function markViewedAndAdvance() {
     }
 
     const index = findCursorIndex(files, readToolbarHeight());
-    const nextFile = files[index + 1];
+    const nextFile = findNextUnviewedFile(files, index);
     const viewedButton = findViewedButton(files[index]);
     if (viewedButton === null) {
         return;
@@ -182,7 +195,7 @@ function markViewedAndAdvance() {
 
 // "j" - Go to the next file.
 // "k" - Go to the start of the current file, or the previous file when already there.
-// "m" - Mark the current file viewed and go to the next file.
+// "m" - Mark the current file viewed and go to the next unviewed file.
 // "u" - Go up to the pull request's Conversation tab.
 function handleKeydown(event) {
     if (!isChangesPage()) {
