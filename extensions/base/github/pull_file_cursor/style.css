@@ -3,9 +3,19 @@
   --base-github-pull-file-cursor-toolbar-height: 64px;
 }
 
-/* Outline the file the J and K keys went to. */
+/* Anchor the frame below to the file the J and K keys went to. */
 .base-github-pull-file-cursor {
-  outline: 2px solid var(--fgColor-accent, #0969da);
-  outline-offset: 2px;
+  position: relative;
   scroll-margin-top: var(--base-github-pull-file-cursor-toolbar-height);
+}
+
+/* Frame the file the J and K keys went to on top of its contents. GitHub clips paint outside a diff's box, and the diff's contents cover an outline inside it. */
+.base-github-pull-file-cursor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--fgColor-default, #1f2328);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 100;
 }
