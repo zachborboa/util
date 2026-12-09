@@ -31,6 +31,7 @@ function updateEmailUrlInputValue() {
     if (emailUrlInput) {
         emailUrlInput.value = getPageUrl();
         emailUrlInput.style.display = '';
+        scrollLinkBoxToEnd();
     } else {
         DEBUG && console.warn(EXT_LOG_PREFIX + 'input not ready');
     }
@@ -46,6 +47,7 @@ function refreshEmailUrlInputValue() {
     var pageUrl = getPageUrl();
     if (emailUrlInput.value !== pageUrl) {
         emailUrlInput.value = pageUrl;
+        scrollLinkBoxToEnd();
     }
 
     if (DEBUG) {
@@ -64,6 +66,12 @@ function main() {
     // Lay the link out left to right, since right-to-left (there to keep a
     // clipped link's end in view) moves its trailing slash to the front.
     emailUrlInput.style.direction = 'ltr';
+
+    // Bring the link's end back into view once the person leaves the box, after
+    // any scroll reset leaving it triggers.
+    emailUrlInput.addEventListener('blur', function () {
+        requestAnimationFrame(scrollLinkBoxToEnd);
+    });
 
     // Show the cursor line's style and whether the copy keeps the anchor, when debugging.
     anchorDebugField = document.createElement('div');
@@ -87,6 +95,7 @@ function main() {
     var menusShownFieldSizing = emailUrlInput.style.fieldSizing;
     new ResizeObserver(function () {
         layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing);
+        scrollLinkBoxToEnd();
     }).observe(document.querySelector('#docs-chrome'));
 
     // Poll, since Docs rewrites the anchor without firing "hashchange" and the
@@ -94,6 +103,17 @@ function main() {
     setInterval(refreshEmailUrlInputValue, REFRESH_INTERVAL_MS);
 
     DEBUG && console.groupEnd();
+}
+
+// Scroll a clipped link to its end, where the part that tells links apart sits.
+// Leave the scroll alone while the person is in the box, so it never yanks a
+// selection they're making.
+function scrollLinkBoxToEnd() {
+    if (document.activeElement === emailUrlInput) {
+        return;
+    }
+
+    emailUrlInput.scrollLeft = emailUrlInput.scrollWidth;
 }
 
 // Drop the box below the toolbar while the menus are hidden, since the toolbar
