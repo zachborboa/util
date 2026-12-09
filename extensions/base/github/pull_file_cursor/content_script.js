@@ -36,14 +36,22 @@ function findCurrentFileIndex(files, toolbarHeight) {
     return files.length - 1;
 }
 
+// Find the framed file, which J and K step from even where the page is too short to scroll it to the top.
+function findCursorIndex(files, toolbarHeight) {
+    for (let index = 0; index < files.length; index++) {
+        if (files[index].classList.contains(CURSOR_CLASS)) {
+            return index;
+        }
+    }
+    return findCurrentFileIndex(files, toolbarHeight);
+}
+
 // Pick the file a key press goes to, so K first returns to the start of a file the reviewer is partway through.
 function findTargetIndex(files, step) {
     const toolbarHeight = readToolbarHeight();
-    const index = findCurrentFileIndex(files, toolbarHeight);
+    const index = findCursorIndex(files, toolbarHeight);
     const offset = files[index].getBoundingClientRect().top - toolbarHeight;
-    if (step > 0 && offset > AT_START_TOLERANCE_PX) {
-        return index;
-    } else if (step < 0 && offset < -AT_START_TOLERANCE_PX) {
+    if (step < 0 && offset < -AT_START_TOLERANCE_PX) {
         return index;
     }
     return index + step;
@@ -62,10 +70,17 @@ function markFile(targetFile) {
     targetFile.classList.add(CURSOR_CLASS);
 }
 
-// Frame a file and scroll it to the top.
+// Frame a file and scroll it to the top, keeping the frame there when the page runs out of room to scroll.
+let isKeyScroll = false;
 function scrollToFile(targetFile) {
     markFile(targetFile);
+    isKeyScroll = true;
     targetFile.scrollIntoView({ block: 'start' });
+
+    // Clear the flag after this frame's scroll event, which the browser fires before animation frame callbacks.
+    requestAnimationFrame(function () {
+        isKeyScroll = false;
+    });
 }
 
 function moveCursor(step) {
@@ -100,6 +115,8 @@ function markCurrentFile() {
 let isMarkScheduled = false;
 function scheduleMarkCurrentFile() {
     if (isMarkScheduled) {
+        return;
+    } else if (isKeyScroll) {
         return;
     }
     isMarkScheduled = true;
