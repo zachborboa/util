@@ -62,6 +62,12 @@ function markFile(targetFile) {
     targetFile.classList.add(CURSOR_CLASS);
 }
 
+// Frame a file and scroll it to the top.
+function scrollToFile(targetFile) {
+    markFile(targetFile);
+    targetFile.scrollIntoView({ block: 'start' });
+}
+
 function moveCursor(step) {
     const files = [...document.querySelectorAll(FILE_SELECTOR)];
     if (files.length === 0) {
@@ -69,9 +75,7 @@ function moveCursor(step) {
     }
 
     const targetIndex = Math.min(Math.max(findTargetIndex(files, step), 0), files.length - 1);
-    const targetFile = files[targetIndex];
-    markFile(targetFile);
-    targetFile.scrollIntoView({ block: 'start' });
+    scrollToFile(files[targetIndex]);
 }
 
 // Frame the file being read wherever the reviewer scrolled, by mouse as much as by J and K.
