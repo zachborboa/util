@@ -20,6 +20,7 @@ queue_command_and_print_result() {
     local id
     local commands_dir
     local result_file
+    local deadline
 
     id="$(date +%s)-$$-${RANDOM}"
     commands_dir="${BRIDGE_DIR}/commands"
@@ -30,7 +31,9 @@ queue_command_and_print_result() {
     printf '%s' "${content}" >"${commands_dir}/${id}.tmp"
     mv "${commands_dir}/${id}.tmp" "${commands_dir}/${id}.${extension}"
 
-    for ((elapsed = 0; elapsed < timeout_seconds * 10; elapsed++)); do
+    # Count against the clock rather than the checks made, so the check interval can change on its own.
+    deadline=$((SECONDS + timeout_seconds))
+    while ((SECONDS < deadline)); do
         if [[ -f "${result_file}" ]]; then
             # Escape control characters as JSON \u escapes: the armed page shapes the result, and JSON.stringify leaves DEL and the C1 range raw for the terminal to act on.
             perl \
@@ -40,7 +43,9 @@ queue_command_and_print_result() {
             echo
             return 0
         fi
-        sleep 0.1
+
+        # Check often: the bridge answers within tens of milliseconds, so a coarse interval would be most of the wait.
+        sleep 0.01
     done
 
     echo "No result after ${timeout_seconds}s; is a tab armed and is the server running?" >&2
