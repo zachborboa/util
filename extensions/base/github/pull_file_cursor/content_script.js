@@ -1,5 +1,5 @@
 // Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
-// Frame the file being read as the page scrolls, so the reviewer always sees which file J and K count from.
+// Frame the file being read as the page scrolls or the reviewer clicks into one, so the reviewer always sees which file J and K count from.
 // Mark the framed file as viewed and move on with M, so a review is one key per file.
 // Go up to the pull request's Conversation tab with U, from the whole diff or a commit range alike.
 const CURSOR_CLASS = 'base-github-pull-file-cursor';
@@ -127,6 +127,23 @@ function scheduleMarkCurrentFile() {
     });
 }
 
+// Frame the file the reviewer clicks into, so J, K and M count from the file they are working in.
+function markClickedFile(event) {
+    if (!isChangesPage()) {
+        return;
+    } else if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    const clickedFile = event.target.closest(FILE_SELECTOR);
+    if (clickedFile === null) {
+        return;
+    } else if (clickedFile.classList.contains(CURSOR_CLASS)) {
+        return;
+    }
+    markFile(clickedFile);
+}
+
 // Find the toggle GitHub puts in a file's header to mark the file viewed.
 function findViewedButton(file) {
     for (const button of file.querySelectorAll('[data-diff-header-wrapper] button[aria-pressed]')) {
@@ -194,5 +211,8 @@ function handleKeydown(event) {
 }
 
 document.addEventListener('keydown', handleKeydown);
+
+// Listen in the capture phase, so a click GitHub stops from bubbling still moves the frame.
+document.addEventListener('click', markClickedFile, { capture: true });
 window.addEventListener('scroll', scheduleMarkCurrentFile, { passive: true });
 scheduleMarkCurrentFile();
