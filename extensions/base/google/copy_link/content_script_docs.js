@@ -6,6 +6,10 @@ var anchorDebugField;
 // a person glances at it after moving the cursor.
 var REFRESH_INTERVAL_MS = 500;
 
+// Leave a sliver of page between the toolbar and the box, so the box reads as
+// floating over the document rather than as part of the toolbar.
+var LINK_BOX_GAP_BELOW_TOOLBAR_PX = 3;
+
 function getClipboardContents() {
     DEBUG && console.info(EXT_LOG_PREFIX + 'getClipboardContents');
 
@@ -72,11 +76,30 @@ function main() {
 
     updateEmailUrlInputValue();
 
+    // Re-place the box whenever "Hide the menus" toggles, which resizes the
+    // header block holding the title bar, menus and toolbar.
+    var menusShownTop = emailUrlContainer.style.top;
+    new ResizeObserver(function () {
+        placeLinkBox(emailUrlContainer, menusShownTop);
+    }).observe(document.querySelector('#docs-chrome'));
+
     // Poll, since Docs rewrites the anchor without firing "hashchange" and the
     // Styles dropdown changes with no event at all.
     setInterval(refreshEmailUrlInputValue, REFRESH_INTERVAL_MS);
 
     DEBUG && console.groupEnd();
+}
+
+// Drop the box below the toolbar while the menus are hidden, since the toolbar
+// then rises into the title bar the box normally sits over.
+function placeLinkBox(emailUrlContainer, menusShownTop) {
+    var docsHeader = document.querySelector('#docs-header');
+    if (getComputedStyle(docsHeader).display !== 'none') {
+        emailUrlContainer.style.top = menusShownTop;
+    } else {
+        var toolbarBottom = document.querySelector('#docs-chrome').getBoundingClientRect().bottom;
+        emailUrlContainer.style.top = toolbarBottom + LINK_BOX_GAP_BELOW_TOOLBAR_PX + 'px';
+    }
 }
 
 // Keep a heading's anchor only while the cursor sits on one of these styles, so
