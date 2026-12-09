@@ -3,13 +3,13 @@
   --base-github-pull-file-cursor-toolbar-height: 64px;
 }
 
-/* Anchor the frame below to the file the J and K keys went to. */
+/* Anchor the frame below to the file being read. */
 .base-github-pull-file-cursor {
   position: relative;
   scroll-margin-top: var(--base-github-pull-file-cursor-toolbar-height);
 }
 
-/* Frame the file the J and K keys went to on top of its contents. GitHub clips paint outside a diff's box, and the diff's contents cover an outline inside it. */
+/* Frame the file being read on top of its contents. GitHub clips paint outside a diff's box, and the diff's contents cover an outline inside it. */
 .base-github-pull-file-cursor::after {
   content: "";
   position: absolute;

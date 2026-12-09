@@ -1,4 +1,5 @@
 // Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
+// Frame the file being read as the page scrolls, so the reviewer always sees which file J and K count from.
 // Go up to the pull request's Conversation tab with U, from the whole diff or a commit range alike.
 const CURSOR_CLASS = 'base-github-pull-file-cursor';
 const FILE_SELECTOR = 'div[role="region"][id^="diff-"]:has([data-diff-header-wrapper])';
@@ -73,6 +74,37 @@ function moveCursor(step) {
     targetFile.scrollIntoView({ block: 'start' });
 }
 
+// Frame the file being read wherever the reviewer scrolled, by mouse as much as by J and K.
+function markCurrentFile() {
+    if (!isChangesPage()) {
+        return;
+    }
+
+    const files = [...document.querySelectorAll(FILE_SELECTOR)];
+    if (files.length === 0) {
+        return;
+    }
+
+    const currentFile = files[findCurrentFileIndex(files, readToolbarHeight())];
+    if (currentFile.classList.contains(CURSOR_CLASS)) {
+        return;
+    }
+    markFile(currentFile);
+}
+
+// Re-mark at most once per frame, since a scroll fires many events between paints.
+let isMarkScheduled = false;
+function scheduleMarkCurrentFile() {
+    if (isMarkScheduled) {
+        return;
+    }
+    isMarkScheduled = true;
+    requestAnimationFrame(function () {
+        isMarkScheduled = false;
+        markCurrentFile();
+    });
+}
+
 // "j" - Go to the next file.
 // "k" - Go to the start of the current file, or the previous file when already there.
 // "u" - Go up to the pull request's Conversation tab.
@@ -100,3 +132,5 @@ function handleKeydown(event) {
 }
 
 document.addEventListener('keydown', handleKeydown);
+window.addEventListener('scroll', scheduleMarkCurrentFile, { passive: true });
+scheduleMarkCurrentFile();
