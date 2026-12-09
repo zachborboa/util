@@ -235,30 +235,53 @@ beforeEach(() => {
 
 test('idle poll to the real server counts as connected', async () => {
     const extension = loadExtension();
-    const poll = await extension.runNextCommand(ARMED_TAB_ID);
+    const poll = await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.equal(poll.connected, true);
 });
 
 test('unsigned 204 from a squatter does not count as connected', async () => {
     const extension = loadExtension();
     extension.state.baseUrl = squatterUrl;
-    const poll = await extension.runNextCommand(ARMED_TAB_ID);
+    const poll = await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.equal(poll.connected, false);
 });
 
 test('command on the armed site runs and counts as connected', async () => {
     const extension = loadExtension();
     const id = queueCommand('document.title');
-    const poll = await extension.runNextCommand(ARMED_TAB_ID);
+    const poll = await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.equal(poll.connected, true);
     assert.equal(readResult(id).value, 'title on ' + ARMED_ORIGIN);
+});
+
+test('held poll hands out a command queued mid-hold right away', async () => {
+    const extension = loadExtension();
+    let id = null;
+    const queueLater = setTimeout(() => {
+        id = queueCommand('document.title');
+    }, 200);
+    const startedAt = Date.now();
+    const poll = await extension.runNextCommand(ARMED_TAB_ID, 10 * 1000);
+    clearTimeout(queueLater);
+    assert.equal(poll.connected, true);
+    assert.equal(poll.delayMs, 0);
+    assert.equal(readResult(id).value, 'title on ' + ARMED_ORIGIN);
+    assert.ok(Date.now() - startedAt < 2000, 'answered only after the hold ran out');
+});
+
+test('held poll with nothing queued answers a signed idle once the hold runs out', async () => {
+    const extension = loadExtension();
+    const startedAt = Date.now();
+    const poll = await extension.runNextCommand(ARMED_TAB_ID, 300);
+    assert.equal(poll.connected, true);
+    assert.ok(Date.now() - startedAt >= 300, 'answered before the hold ran out');
 });
 
 test('command after the tab leaves the armed site is refused and disarms', async () => {
     const extension = loadExtension();
     extension.state.pageOrigin = 'https://elsewhere.test';
     const id = queueCommand('document.cookie');
-    await extension.runNextCommand(ARMED_TAB_ID);
+    await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.match(readResult(id).error, /left the site/);
     assert.equal(readResult(id).value, undefined);
     assert.equal(extension.state.detached, true);
@@ -274,14 +297,14 @@ test('command never runs on the site the page navigates to mid-command', async (
         extension.navigate('https://elsewhere.test');
     };
     const id = queueCommand('document.cookie');
-    await extension.runNextCommand(ARMED_TAB_ID);
+    await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.notEqual(readResult(id).value, 'cookie on https://elsewhere.test');
 });
 
 test('command that throws still reports the page it ran on', async () => {
     const extension = loadExtension();
     const id = queueCommand('missingFunction()');
-    await extension.runNextCommand(ARMED_TAB_ID);
+    await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.equal(readResult(id).url, ARMED_ORIGIN + '/');
     assert.match(readResult(id).error, /missingFunction/);
 });
@@ -295,7 +318,7 @@ test("page's own eval never sees the command source", async () => {
         },
     };
     const id = queueCommand('document.title');
-    await extension.runNextCommand(ARMED_TAB_ID);
+    await extension.runNextCommand(ARMED_TAB_ID, 0);
     assert.equal(readResult(id).value, 'title on ' + ARMED_ORIGIN);
     assert.deepEqual(seenByPage, []);
 });
@@ -329,7 +352,7 @@ test('forged command never gets the extension to sign a result the real server s
     const extension = loadExtension();
     extension.state.baseUrl = `http://127.0.0.1:${forger.address().port}`;
     try {
-        await extension.runNextCommand(ARMED_TAB_ID);
+        await extension.runNextCommand(ARMED_TAB_ID, 0);
     } finally {
         await new Promise((resolve) => forger.close(resolve));
     }

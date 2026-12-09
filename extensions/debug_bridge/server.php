@@ -12,6 +12,12 @@
 // Accept a signed /next request for this long: the extension signs it right before sending, so an older one was captured and held back.
 const NEXT_MAX_AGE_MS = 10 * 1000;
 
+// Cap the hold the extension asks for: the built-in server answers one request at a time, so a held request from a stopped worker blocks the next poll until it ends.
+const NEXT_MAX_HOLD_MS = 25 * 1000;
+
+// Check the queue this often while holding /next: short enough that a command waits no noticeable time, long enough that an idle hold barely touches the disk.
+const QUEUE_CHECK_US = 20 * 1000;
+
 // Print a line to the server's console, beside PHP's own request log, so each command handed out leaves a visible record.
 function log_line(string $message): void
 {
@@ -111,7 +117,26 @@ if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         http_response_code(403);
         exit;
     }
-    $command_files = glob("{$bridge_dir}/commands/*.js");
+
+    // Hold the request until a command lands or the hold the extension asked for runs out, so a queued command goes out at once instead of at the next poll.
+    $hold_ms = $_GET['holdMs'] ?? '0';
+    if (!is_string($hold_ms)) {
+        http_response_code(400);
+        exit;
+    } elseif (!ctype_digit($hold_ms)) {
+        http_response_code(400);
+        exit;
+    }
+    $hold_until = microtime(true) + min((int) $hold_ms, NEXT_MAX_HOLD_MS) / 1000;
+    while (true) {
+        $command_files = glob("{$bridge_dir}/commands/*.js");
+        if (count($command_files) > 0) {
+            break;
+        } elseif (microtime(true) >= $hold_until) {
+            break;
+        }
+        usleep(QUEUE_CHECK_US);
+    }
     sort($command_files);
     if (count($command_files) === 0) {
         // Sign the poll's own time under a distinct prefix, so the extension can tell this answer from a program on the port that echoes the request back.

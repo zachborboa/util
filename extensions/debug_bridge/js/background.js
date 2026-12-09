@@ -5,8 +5,11 @@ const DEBUG_BRIDGE_URL = 'http://127.0.0.1:8765';
 // Send this header with every request, so the server can tell the extension from a web page: a page can't add a custom header to a localhost request.
 const DEBUG_BRIDGE_HEADERS = { 'X-Debug-Bridge': '1' };
 
-// Ask for the next command this often while a tab is armed, so a queued command runs about as soon as it lands.
+// Wait this long before asking again when the server answers without proving it holds the token, so a refusal or a squatter can't spin the loop.
 const DEBUG_BRIDGE_POLL_MS = 1000;
+
+// Ask the server to hold each poll open this long once it has proven itself, so a queued command goes out as soon as it lands; server.php caps the hold.
+const DEBUG_BRIDGE_HOLD_MS = 20 * 1000;
 
 // Wait this long after the server fails to answer: short enough that a server started after the arm click gets picked up within moments.
 const DEBUG_BRIDGE_RETRY_MS = 2000;
@@ -315,15 +318,16 @@ function sleep(ms) {
 }
 
 // Run the next queued command, if there is one, and return how long to wait before asking again.
+// Ask the server to hold the request up to holdMs for a command to land, or pass 0 for an answer right away.
 // Count the server as connected only when its answer carries the pairing token's signature: any program on the port can answer 200 or 204.
-async function runNextCommand(tabId) {
+async function runNextCommand(tabId, holdMs) {
     try {
         const pairingToken = await getPairingToken();
 
         // Sign the current time, so the server hands commands only to this extension.
         const signedAt = String(Date.now());
         const nextSignature = await signText(pairingToken, 'next\n' + signedAt);
-        const response = await fetch(DEBUG_BRIDGE_URL + '/next', {
+        const response = await fetch(DEBUG_BRIDGE_URL + '/next?holdMs=' + String(holdMs), {
             'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Auth': signedAt + '.' + nextSignature },
         });
 
@@ -334,7 +338,9 @@ async function runNextCommand(tabId) {
         } else if (response.status === 204) {
             const idleSignature = response.headers.get('X-Debug-Bridge-Signature');
             const signedIdle = await isSignedByServer(pairingToken, 'idle\n' + signedAt, idleSignature);
-            return { 'connected': signedIdle, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+
+            // Ask again at once after a signed idle answer: the next request's hold does the waiting.
+            return { 'connected': signedIdle, 'delayMs': signedIdle ? 0 : DEBUG_BRIDGE_POLL_MS };
         } else if (response.status !== 200) {
             return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         }
@@ -357,7 +363,9 @@ async function runNextCommand(tabId) {
             'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Signature': resultSignature },
             'method': 'POST',
         });
-        return { 'connected': true, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+
+        // Ask again at once, so commands queued together run back to back.
+        return { 'connected': true, 'delayMs': 0 };
     } catch (error) {
         return { 'connected': false, 'delayMs': DEBUG_BRIDGE_RETRY_MS };
     }
@@ -382,7 +390,10 @@ async function pollDebugBridge() {
                 await disarm(armedTab.tabId);
                 break;
             }
-            const poll = await runNextCommand(armedTab.tabId);
+
+            // Skip the hold until the server proves itself, so the badge turns LIVE right after the arm click.
+            const isLinked = connectedTabId === armedTab.tabId;
+            const poll = await runNextCommand(armedTab.tabId, isLinked ? DEBUG_BRIDGE_HOLD_MS : 0);
             await showArmed(armedTab.tabId, poll.connected ? ARMED_CONNECTED_BADGE : ARMED_WAITING_BADGE);
             if (poll.connected && connectedTabId !== armedTab.tabId) {
                 await logConnectionInTab(armedTab.tabId, true);
