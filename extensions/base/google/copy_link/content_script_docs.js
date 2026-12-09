@@ -61,6 +61,10 @@ function main() {
 
     var emailUrlContainer = createLinkBox();
 
+    // Lay the link out left to right, since right-to-left (there to keep a
+    // clipped link's end in view) moves its trailing slash to the front.
+    emailUrlInput.style.direction = 'ltr';
+
     // Show the cursor line's style and whether the copy keeps the anchor, when debugging.
     anchorDebugField = document.createElement('div');
     anchorDebugField.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
@@ -81,9 +85,8 @@ function main() {
     var menusShownTop = emailUrlContainer.style.top;
     var menusShownWidth = emailUrlInput.style.width;
     var menusShownFieldSizing = emailUrlInput.style.fieldSizing;
-    var menusShownDirection = emailUrlInput.style.direction;
     new ResizeObserver(function () {
-        layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing, menusShownDirection);
+        layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing);
     }).observe(document.querySelector('#docs-chrome'));
 
     // Poll, since Docs rewrites the anchor without firing "hashchange" and the
@@ -96,22 +99,17 @@ function main() {
 // Drop the box below the toolbar while the menus are hidden, since the toolbar
 // then rises into the title bar the box normally sits over. Widen it there to
 // show the whole link; the container's right offset keeps its right edge put.
-function layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing, menusShownDirection) {
+function layOutLinkBox(emailUrlContainer, menusShownTop, menusShownWidth, menusShownFieldSizing) {
     var docsHeader = document.querySelector('#docs-header');
     if (getComputedStyle(docsHeader).display !== 'none') {
         emailUrlContainer.style.top = menusShownTop;
         emailUrlInput.style.width = menusShownWidth;
         emailUrlInput.style.fieldSizing = menusShownFieldSizing;
-        emailUrlInput.style.direction = menusShownDirection;
     } else {
         var toolbarBottom = document.querySelector('#docs-chrome').getBoundingClientRect().bottom;
         emailUrlContainer.style.top = toolbarBottom + LINK_BOX_GAP_BELOW_TOOLBAR_PX + 'px';
         emailUrlInput.style.width = 'auto';
         emailUrlInput.style.fieldSizing = 'content';
-
-        // Lay the whole link out left to right, since right-to-left (there to
-        // keep a clipped link's end in view) moves its trailing slash to the front.
-        emailUrlInput.style.direction = 'ltr';
     }
 }
 
