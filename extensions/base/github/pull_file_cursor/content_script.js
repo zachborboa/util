@@ -53,6 +53,14 @@ function goUpToPullRequest() {
     location.assign(location.pathname.replace(/\/changes(\/.*)?$/, ''));
 }
 
+// Move the cursor class onto one file, clearing it from every other.
+function markFile(targetFile) {
+    for (const file of document.querySelectorAll(`.${CURSOR_CLASS}`)) {
+        file.classList.remove(CURSOR_CLASS);
+    }
+    targetFile.classList.add(CURSOR_CLASS);
+}
+
 function moveCursor(step) {
     const files = [...document.querySelectorAll(FILE_SELECTOR)];
     if (files.length === 0) {
@@ -61,10 +69,7 @@ function moveCursor(step) {
 
     const targetIndex = Math.min(Math.max(findTargetIndex(files, step), 0), files.length - 1);
     const targetFile = files[targetIndex];
-    for (const file of document.querySelectorAll(`.${CURSOR_CLASS}`)) {
-        file.classList.remove(CURSOR_CLASS);
-    }
-    targetFile.classList.add(CURSOR_CLASS);
+    markFile(targetFile);
     targetFile.scrollIntoView({ block: 'start' });
 }
 
