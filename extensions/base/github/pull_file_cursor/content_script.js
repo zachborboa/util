@@ -83,19 +83,13 @@ function markFile(targetFile) {
 }
 
 // Frame a file and scroll it to the top, keeping the frame there when the page runs out of room to scroll.
-let isKeyScroll = false;
 function scrollToFile(targetFile) {
     markFile(targetFile);
-    isKeyScroll = true;
     targetFile.scrollIntoView({ block: 'start' });
-
-    // Clear the flag after this frame's scroll event, which the browser fires before animation frame callbacks.
-    requestAnimationFrame(function () {
-        isKeyScroll = false;
-    });
 }
 
 function moveCursor(step) {
+    forgetReviewerScroll();
     const files = [...document.querySelectorAll(FILE_SELECTOR)];
     if (files.length === 0) {
         return;
@@ -105,7 +99,7 @@ function moveCursor(step) {
     scrollToFile(files[targetIndex]);
 }
 
-// Frame the file being read wherever the reviewer scrolled, by mouse as much as by J and K.
+// Frame the file being read wherever the reviewer scrolled.
 function markCurrentFile() {
     if (!isChangesPage()) {
         return;
@@ -128,14 +122,48 @@ let isMarkScheduled = false;
 function scheduleMarkCurrentFile() {
     if (isMarkScheduled) {
         return;
-    } else if (isKeyScroll) {
-        return;
     }
     isMarkScheduled = true;
     requestAnimationFrame(function () {
         isMarkScheduled = false;
         markCurrentFile();
     });
+}
+
+// Track whether a scroll is the reviewer's, so the scroll the browser makes when a viewed file collapses never pulls the frame off the file J, K or M went to.
+let isReviewerScroll = false;
+function noteReviewerScroll() {
+    isReviewerScroll = true;
+}
+
+function forgetReviewerScroll() {
+    isReviewerScroll = false;
+}
+
+// Treat the keys the browser scrolls the page with as the reviewer scrolling.
+const SCROLL_KEYS = new Set([' ', 'ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp']);
+function noteScrollKey(event) {
+    if (!SCROLL_KEYS.has(event.key)) {
+        return;
+    } else if (isTypingTarget(event.target)) {
+        return;
+    }
+    noteReviewerScroll();
+}
+
+// Treat a press on the page's own scrollbar, which lands on the root element, as the reviewer scrolling.
+function noteScrollbarPress(event) {
+    if (event.target !== document.documentElement) {
+        return;
+    }
+    noteReviewerScroll();
+}
+
+function handleScroll() {
+    if (!isReviewerScroll) {
+        return;
+    }
+    scheduleMarkCurrentFile();
 }
 
 // Frame the file the reviewer clicks into, so J, K and M count from the file they are working in.
@@ -180,6 +208,7 @@ function findNextUnviewedFile(files, index) {
 
 // Mark the framed file as viewed, then go to the next unviewed file, staying put when none is left below.
 function markViewedAndAdvance() {
+    forgetReviewerScroll();
     const files = [...document.querySelectorAll(FILE_SELECTOR)];
     if (files.length === 0) {
         return;
@@ -238,5 +267,10 @@ document.addEventListener('keydown', handleKeydown);
 
 // Listen in the capture phase, so a click GitHub stops from bubbling still moves the frame.
 document.addEventListener('click', markClickedFile, { capture: true });
-window.addEventListener('scroll', scheduleMarkCurrentFile, { passive: true });
+document.addEventListener('keydown', noteScrollKey);
+document.addEventListener('pointerdown', noteScrollbarPress);
+window.addEventListener('wheel', noteReviewerScroll, { passive: true });
+window.addEventListener('touchmove', noteReviewerScroll, { passive: true });
+window.addEventListener('scroll', handleScroll, { passive: true });
+window.addEventListener('scrollend', forgetReviewerScroll);
 scheduleMarkCurrentFile();
