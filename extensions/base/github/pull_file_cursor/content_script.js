@@ -263,14 +263,26 @@ function handleKeydown(event) {
     }
 }
 
-document.addEventListener('keydown', handleKeydown);
+// Retire the copy already running when a new one loads, so an edit injected by debug_bridge/inject_content_script.sh replaces the installed copy.
+// Announce the retirement on the event every script shares, so the inject script can report whether a copy stepped aside.
+const RETIRE_EVENT = 'base-github-pull-file-cursor-retire';
+const RETIRED_EVENT = 'base-content-script-retired';
+document.dispatchEvent(new Event(RETIRE_EVENT));
+const retireController = new AbortController();
+function retire() {
+    retireController.abort();
+    document.dispatchEvent(new Event(RETIRED_EVENT));
+}
+document.addEventListener(RETIRE_EVENT, retire, { signal: retireController.signal });
+
+document.addEventListener('keydown', handleKeydown, { signal: retireController.signal });
 
 // Listen in the capture phase, so a click GitHub stops from bubbling still moves the frame.
-document.addEventListener('click', markClickedFile, { capture: true });
-document.addEventListener('keydown', noteScrollKey);
-document.addEventListener('pointerdown', noteScrollbarPress);
-window.addEventListener('wheel', noteReviewerScroll, { passive: true });
-window.addEventListener('touchmove', noteReviewerScroll, { passive: true });
-window.addEventListener('scroll', handleScroll, { passive: true });
-window.addEventListener('scrollend', forgetReviewerScroll);
+document.addEventListener('click', markClickedFile, { capture: true, signal: retireController.signal });
+document.addEventListener('keydown', noteScrollKey, { signal: retireController.signal });
+document.addEventListener('pointerdown', noteScrollbarPress, { signal: retireController.signal });
+window.addEventListener('wheel', noteReviewerScroll, { passive: true, signal: retireController.signal });
+window.addEventListener('touchmove', noteReviewerScroll, { passive: true, signal: retireController.signal });
+window.addEventListener('scroll', handleScroll, { passive: true, signal: retireController.signal });
+window.addEventListener('scrollend', forgetReviewerScroll, { signal: retireController.signal });
 scheduleMarkCurrentFile();
