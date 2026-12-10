@@ -16,3 +16,8 @@ Always-on base extension.
 - Add a Done merged button to GitHub's notifications page that marks every merged pull request's notification on the page as done in one click.
   - Clear them on its own after a countdown shown on the button, which a Cancel button beside it stops for the rows then listed; merged rows pulled up from the next page start it over.
   - Run the countdown only while the tab is in view, starting it over on return, so nothing clears unseen.
+- Select notifications on GitHub's notifications page from the keyboard.
+  - Select every one with * then A.
+  - Select the open (green) ones with * then O.
+  - Select the closed (red) ones with * then C.
+  - Select the merged (purple) ones with * then M.
