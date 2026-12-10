@@ -1,8 +1,10 @@
 // Jump between a pull request's changed files with J and K, so a reviewer can go file by file from the keyboard.
-// Frame the file being read as the page scrolls or the reviewer clicks into one, so the reviewer always sees which file J and K count from.
+// Frame the file the reviewer clicks into, or the file being read as the page scrolls once scroll framing is on, so the reviewer always sees which file J and K count from.
 // Mark the framed file as viewed and move on to the next unviewed file with M, so a review is one key per file.
 // Go up to the pull request's Conversation tab with U, from the whole diff or a commit range alike.
+// Leave the frame on the file J, K, M or a click went to while the reviewer scrolls, unless localStorage.setItem('base-github-pull-file-cursor-scroll-framing', 'on') turns scroll framing on; removeItem turns it back off.
 const CURSOR_CLASS = 'base-github-pull-file-cursor';
+const SCROLL_FRAMING_STORAGE_KEY = 'base-github-pull-file-cursor-scroll-framing';
 const FILE_SELECTOR = 'div[role="region"][id^="diff-"]:has([data-diff-header-wrapper])';
 const TOOLBAR_HEIGHT_PROPERTY = '--base-github-pull-file-cursor-toolbar-height';
 
@@ -162,8 +164,15 @@ function noteScrollbarPress(event) {
 function handleScroll() {
     if (!isReviewerScroll) {
         return;
+    } else if (!isScrollFramingOn()) {
+        return;
     }
     scheduleMarkCurrentFile();
+}
+
+// Read the setting on every scroll, so flipping it from the console takes effect without a reload.
+function isScrollFramingOn() {
+    return localStorage.getItem(SCROLL_FRAMING_STORAGE_KEY) === 'on';
 }
 
 // Frame the file the reviewer clicks into, so J, K and M count from the file they are working in.

@@ -11,6 +11,7 @@ Always-on base extension.
 - Add an LGTM button beside Submit review on a GitHub pull request's changes page that approves with an `LGTM` comment in one click.
 - Jump between a GitHub pull request's changed files with J and K, so a review can go file by file from the keyboard.
 - Go up from a GitHub pull request's changes to its Conversation tab with U.
+- Make the frame follow the scroll on a GitHub pull request's changes by setting `localStorage` key `base-github-pull-file-cursor-scroll-framing` to `on` from the console; without it the frame stays on the file J, K, M or a click went to.
 - Warn on a GitHub draft pull request that already has reviewers, since it stays out of their review queue until marked Ready for review; Copilot alone doesn't count.
 - Hide GitHub's banner offering to stack a pull request with others, along with its Preview stack button.
 - Add a Done finished button to GitHub's notifications page that marks every notification on the page needing no further action as done in one click.
