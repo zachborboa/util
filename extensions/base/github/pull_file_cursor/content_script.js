@@ -47,12 +47,23 @@ function findCursorIndex(files, toolbarHeight) {
     return findCurrentFileIndex(files, toolbarHeight);
 }
 
+// Measure how much farther down the page can still scroll.
+function readScrollRoomBelow() {
+    return document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+}
+
 // Pick the file a key press goes to, so K first returns to the start of a file the reviewer is partway through.
+// Bring a framed file still below the toolbar up to its start with J first, like the first file under the header.
 function findTargetIndex(files, step) {
     const toolbarHeight = readToolbarHeight();
     const index = findCursorIndex(files, toolbarHeight);
     const offset = files[index].getBoundingClientRect().top - toolbarHeight;
+
+    // Skip a file the page has no room left to scroll up, so J never sticks near the bottom of a short diff.
+    const canScrollUpToStart = offset > AT_START_TOLERANCE_PX && readScrollRoomBelow() > AT_START_TOLERANCE_PX;
     if (step < 0 && offset < -AT_START_TOLERANCE_PX) {
+        return index;
+    } else if (step > 0 && canScrollUpToStart) {
         return index;
     }
     return index + step;
