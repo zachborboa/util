@@ -95,7 +95,7 @@
     },
     {
       "js": [
-        "github/notifications_done_merged/content_script.js"
+        "github/notifications_done_finished/content_script.js"
       ],
       "matches": [
         "https://github.com/*"

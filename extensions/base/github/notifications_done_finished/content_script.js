@@ -1,7 +1,7 @@
 // Add a button to GitHub's notifications page that marks every merged pull request's notification as done, on its own after a countdown or at once on click.
-const DONE_MERGED_BUTTON_ID = 'base-github-notifications-done-merged-button';
-const DONE_MERGED_LABEL_CLASS = 'base-github-notifications-done-merged-label';
-const CANCEL_COUNTDOWN_BUTTON_ID = 'base-github-notifications-done-merged-cancel-button';
+const DONE_FINISHED_BUTTON_ID = 'base-github-notifications-done-finished-button';
+const DONE_FINISHED_LABEL_CLASS = 'base-github-notifications-done-finished-label';
+const CANCEL_COUNTDOWN_BUTTON_ID = 'base-github-notifications-done-finished-cancel-button';
 
 // Give enough time to read the count and reach Cancel before the merged rows clear.
 const COUNTDOWN_SECONDS = 5;
@@ -19,7 +19,7 @@ function isNotificationsPage() {
 }
 
 // Tell merged rows by GitHub's merge icon, since the row carries no other merged marker.
-function isMergedRow(row) {
+function isFinishedRow(row) {
     return row.querySelector('.octicon-git-merge') !== null;
 }
 
@@ -28,30 +28,30 @@ function isArchivedRow(row) {
 }
 
 // Skip rows already marked done: GitHub keeps them in the list, hidden, until its next re-render.
-function isMergedNotDoneRow(row) {
+function isFinishedNotDoneRow(row) {
     if (isArchivedRow(row)) {
         return false;
     }
-    return isMergedRow(row);
+    return isFinishedRow(row);
 }
 
-function findMergedRows() {
-    const mergedRows = [];
+function findFinishedRows() {
+    const finishedRows = [];
     for (const row of document.querySelectorAll('.js-notifications-list-item')) {
-        if (isMergedNotDoneRow(row)) {
-            mergedRows.push(row);
+        if (isFinishedNotDoneRow(row)) {
+            finishedRows.push(row);
         }
     }
-    return mergedRows;
+    return finishedRows;
 }
 
 // Select exactly the merged rows, then press GitHub's own Done for the selection, so GitHub archives and removes them as if done by hand.
-function markMergedDone() {
+function markFinishedDone() {
     for (const row of document.querySelectorAll('.js-notifications-list-item')) {
         const checkbox = row.querySelector('.js-notification-bulk-action-check-item');
 
         // Click rather than set checked, so GitHub's selection count and toolbar follow along.
-        if (checkbox.checked !== isMergedNotDoneRow(row)) {
+        if (checkbox.checked !== isFinishedNotDoneRow(row)) {
             checkbox.click();
         }
     }
@@ -75,13 +75,13 @@ function stopCountdown() {
 
 function endCountdown() {
     stopCountdown();
-    for (const row of findMergedRows()) {
+    for (const row of findFinishedRows()) {
         countdownEndedNotificationIds.add(row.dataset.notificationId);
     }
 }
 
-function isCountdownEndedForRows(mergedRows) {
-    for (const row of mergedRows) {
+function isCountdownEndedForRows(finishedRows) {
+    for (const row of finishedRows) {
         if (!countdownEndedNotificationIds.has(row.dataset.notificationId)) {
             return false;
         }
@@ -92,10 +92,10 @@ function isCountdownEndedForRows(mergedRows) {
 function tickCountdown() {
     countdownSecondsLeft -= 1;
     if (countdownSecondsLeft > 0) {
-        updateDoneMergedButton();
+        updateDoneFinishedButton();
     } else {
         endCountdown();
-        markMergedDone();
+        markFinishedDone();
     }
 }
 
@@ -104,14 +104,14 @@ function startCountdown() {
     countdownIntervalId = setInterval(tickCountdown, 1000);
 }
 
-function markMergedDoneNow() {
+function markFinishedDoneNow() {
     endCountdown();
-    markMergedDone();
+    markFinishedDone();
 }
 
 function cancelCountdown() {
     endCountdown();
-    updateDoneMergedButton();
+    updateDoneFinishedButton();
 }
 
 function createCancelCountdownButton() {
@@ -126,44 +126,44 @@ function createCancelCountdownButton() {
 }
 
 // Run the countdown only while merged rows are listed and the tab is in view, so nothing clears unseen.
-function updateCountdown(mergedRows) {
-    if (mergedRows.length === 0) {
+function updateCountdown(finishedRows) {
+    if (finishedRows.length === 0) {
         stopCountdown();
     } else if (document.hidden) {
         stopCountdown();
     } else if (countdownIntervalId !== null) {
         return;
-    } else if (!isCountdownEndedForRows(mergedRows)) {
+    } else if (!isCountdownEndedForRows(finishedRows)) {
         startCountdown();
     }
 }
 
-function buildDoneMergedLabelText(mergedCount) {
+function buildDoneFinishedLabelText(finishedCount) {
     if (countdownSecondsLeft === null) {
-        return `Done merged (${mergedCount})`;
+        return `Done merged (${finishedCount})`;
     }
-    return `Done merged (${mergedCount}) in ${countdownSecondsLeft}`;
+    return `Done merged (${finishedCount}) in ${countdownSecondsLeft}`;
 }
 
 // Lead the label with a copy of a merged row's icon, so the button's icon matches the list's shape and purple.
-function createDoneMergedButton(mergeIcon) {
+function createDoneFinishedButton(mergeIcon) {
     const icon = mergeIcon.cloneNode(true);
     icon.classList.add('mr-1');
     const label = document.createElement('span');
-    label.className = DONE_MERGED_LABEL_CLASS;
+    label.className = DONE_FINISHED_LABEL_CLASS;
 
-    const doneMergedButton = document.createElement('button');
-    doneMergedButton.id = DONE_MERGED_BUTTON_ID;
-    doneMergedButton.type = 'button';
-    doneMergedButton.className = 'btn btn-sm ml-3';
-    doneMergedButton.title = 'Mark every merged pull request on this page as done';
-    doneMergedButton.append(icon, label);
-    doneMergedButton.addEventListener('click', markMergedDoneNow);
-    return doneMergedButton;
+    const doneFinishedButton = document.createElement('button');
+    doneFinishedButton.id = DONE_FINISHED_BUTTON_ID;
+    doneFinishedButton.type = 'button';
+    doneFinishedButton.className = 'btn btn-sm ml-3';
+    doneFinishedButton.title = 'Mark every merged pull request on this page as done';
+    doneFinishedButton.append(icon, label);
+    doneFinishedButton.addEventListener('click', markFinishedDoneNow);
+    return doneFinishedButton;
 }
 
 // Keep the count current and hide the button while no merged rows are listed; write only on change, since each write retriggers the observer.
-function updateDoneMergedButton() {
+function updateDoneFinishedButton() {
     if (!isNotificationsPage()) {
         stopCountdown();
         return;
@@ -173,31 +173,31 @@ function updateDoneMergedButton() {
         return;
     }
 
-    const mergedRows = findMergedRows();
-    let doneMergedButton = document.getElementById(DONE_MERGED_BUTTON_ID);
-    if (doneMergedButton === null) {
+    const finishedRows = findFinishedRows();
+    let doneFinishedButton = document.getElementById(DONE_FINISHED_BUTTON_ID);
+    if (doneFinishedButton === null) {
         // Wait for a merged row to copy the icon from; until one is listed the button would have nothing to do.
-        if (mergedRows.length === 0) {
+        if (finishedRows.length === 0) {
             return;
         }
-        doneMergedButton = createDoneMergedButton(mergedRows[0].querySelector('.octicon-git-merge'));
-        markAllActions.parentElement.append(doneMergedButton);
+        doneFinishedButton = createDoneFinishedButton(finishedRows[0].querySelector('.octicon-git-merge'));
+        markAllActions.parentElement.append(doneFinishedButton);
     }
     let cancelCountdownButton = document.getElementById(CANCEL_COUNTDOWN_BUTTON_ID);
     if (cancelCountdownButton === null) {
         cancelCountdownButton = createCancelCountdownButton();
-        doneMergedButton.after(cancelCountdownButton);
+        doneFinishedButton.after(cancelCountdownButton);
     }
-    const mergedCount = mergedRows.length;
-    updateCountdown(mergedRows);
-    const label = doneMergedButton.querySelector(`.${DONE_MERGED_LABEL_CLASS}`);
-    const labelText = buildDoneMergedLabelText(mergedCount);
+    const finishedCount = finishedRows.length;
+    updateCountdown(finishedRows);
+    const label = doneFinishedButton.querySelector(`.${DONE_FINISHED_LABEL_CLASS}`);
+    const labelText = buildDoneFinishedLabelText(finishedCount);
     if (label.textContent !== labelText) {
         label.textContent = labelText;
     }
-    const hidden = mergedCount === 0;
-    if (doneMergedButton.hidden !== hidden) {
-        doneMergedButton.hidden = hidden;
+    const hidden = finishedCount === 0;
+    if (doneFinishedButton.hidden !== hidden) {
+        doneFinishedButton.hidden = hidden;
     }
     const cancelHidden = countdownSecondsLeft === null;
     if (cancelCountdownButton.hidden !== cancelHidden) {
@@ -207,12 +207,12 @@ function updateDoneMergedButton() {
 
 // Re-add the button whenever GitHub re-renders the list or navigates to the notifications page.
 // Watch class changes too, since marking a row done only swaps its class.
-new MutationObserver(updateDoneMergedButton).observe(document.documentElement, {
+new MutationObserver(updateDoneFinishedButton).observe(document.documentElement, {
     attributeFilter: ['class'],
     childList: true,
     subtree: true,
 });
 
 // Pause the countdown while the tab is out of view and start it over on return.
-document.addEventListener('visibilitychange', updateDoneMergedButton);
-updateDoneMergedButton();
+document.addEventListener('visibilitychange', updateDoneFinishedButton);
+updateDoneFinishedButton();
