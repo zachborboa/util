@@ -9,8 +9,9 @@ const COUNTDOWN_SECONDS = 5;
 let countdownSecondsLeft = null;
 let countdownIntervalId = null;
 
-// Remember the page whose countdown ran out or was cancelled, so it doesn't start over there.
-let countdownEndedUrl = null;
+// Remember the merged rows the countdown ran out or was cancelled on, so it starts over only for new ones.
+// Track rows, not the URL: clearing rows pulls more up from the next page at the same URL.
+const countdownEndedNotificationIds = new Set();
 
 // Match the notifications page only; this script loads on all of GitHub so it survives GitHub's in-page navigation.
 function isNotificationsPage() {
@@ -74,11 +75,18 @@ function stopCountdown() {
 
 function endCountdown() {
     stopCountdown();
-    countdownEndedUrl = location.href;
+    for (const row of findMergedRows()) {
+        countdownEndedNotificationIds.add(row.dataset.notificationId);
+    }
 }
 
-function isCountdownEndedOnThisPage() {
-    return countdownEndedUrl === location.href;
+function isCountdownEndedForRows(mergedRows) {
+    for (const row of mergedRows) {
+        if (!countdownEndedNotificationIds.has(row.dataset.notificationId)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function tickCountdown() {
@@ -118,12 +126,14 @@ function createCancelCountdownButton() {
 }
 
 // Run the countdown only while merged rows are listed and the tab is in view, so nothing clears unseen.
-function updateCountdown(mergedCount) {
-    if (mergedCount === 0) {
+function updateCountdown(mergedRows) {
+    if (mergedRows.length === 0) {
         stopCountdown();
     } else if (document.hidden) {
         stopCountdown();
-    } else if (countdownIntervalId === null && !isCountdownEndedOnThisPage()) {
+    } else if (countdownIntervalId !== null) {
+        return;
+    } else if (!isCountdownEndedForRows(mergedRows)) {
         startCountdown();
     }
 }
@@ -179,7 +189,7 @@ function updateDoneMergedButton() {
         doneMergedButton.after(cancelCountdownButton);
     }
     const mergedCount = mergedRows.length;
-    updateCountdown(mergedCount);
+    updateCountdown(mergedRows);
     const label = doneMergedButton.querySelector(`.${DONE_MERGED_LABEL_CLASS}`);
     const labelText = buildDoneMergedLabelText(mergedCount);
     if (label.textContent !== labelText) {

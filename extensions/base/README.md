@@ -14,5 +14,5 @@ Always-on base extension.
 - Warn on a GitHub draft pull request that already has reviewers, since it stays out of their review queue until marked Ready for review; Copilot alone doesn't count.
 - Hide GitHub's banner offering to stack a pull request with others, along with its Preview stack button.
 - Add a Done merged button to GitHub's notifications page that marks every merged pull request's notification on the page as done in one click.
-  - Clear them on its own after a countdown shown on the button, which a Cancel button beside it stops for that page.
+  - Clear them on its own after a countdown shown on the button, which a Cancel button beside it stops for the rows then listed; merged rows pulled up from the next page start it over.
   - Run the countdown only while the tab is in view, starting it over on return, so nothing clears unseen.
