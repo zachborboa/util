@@ -27,6 +27,14 @@
       ]
     },
     {
+      "js": [
+        "gmail/triage_select/content_script.js"
+      ],
+      "matches": [
+        "https://mail.google.com/mail/*"
+      ]
+    },
+    {
       "css": [
         "google/copy_link/style_gmail.css"
       ],
