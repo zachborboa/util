@@ -156,7 +156,8 @@ function installStyle() {
     // Lift the bar above the wrapper's absolutely positioned ::before backdrop, which otherwise swallows every mouse event aimed at the bar.
     css += `#${BAR_ID} { position: relative; z-index: 1; flex-basis: 100%; box-sizing: border-box; display: flex; gap: 8px; align-items: center; padding: 8px 16px; font: 13px/1.4 "Google Sans", Roboto, sans-serif; }\n`;
     css += `#${BAR_ID} button { display: flex; gap: 6px; align-items: center; border: 1px solid #dadce0; border-radius: 16px; background: #fff; padding: 4px 12px; cursor: pointer; font: inherit; }\n`;
-    css += `#${BAR_ID} button:hover { background: #f1f3f4; }\n`;
+    css += `#${BAR_ID} button:hover:not(:disabled) { background: #f1f3f4; }\n`;
+    css += `#${BAR_ID} button:disabled { opacity: 0.4; cursor: default; }\n`;
     css += `#${BAR_ID} .swatch { width: 10px; height: 10px; border-radius: 50%; }\n`;
     css += `#${BAR_ID} .count { font-weight: 600; }\n`;
     css += `#${BAR_ID} .hint { color: #5f6368; }\n`;
@@ -210,7 +211,14 @@ function buildLabelChip(button) {
     if (button.key !== null) {
         chip.title += `, or press "* ${button.key}" to select`;
     }
-    chip.addEventListener('mouseenter', () => selectButtonRows(button));
+
+    // Ignore hovers on a disabled chip, since Chrome still fires mouseenter there and selecting no rows would clear the selection.
+    chip.addEventListener('mouseenter', () => {
+        if (chip.disabled) {
+            return;
+        }
+        selectButtonRows(button);
+    });
     chip.addEventListener('click', () => archiveButtonRows(button));
     return chip;
 }
@@ -273,7 +281,11 @@ function refresh() {
                 count++;
             }
         }
-        bar.querySelector(`button[data-label="${button.label}"] .count`).textContent = String(count);
+        const chip = bar.querySelector(`button[data-label="${button.label}"]`);
+        chip.querySelector('.count').textContent = String(count);
+
+        // Disable a chip with no rows to pick, so it reads as dimmed and a click can't archive.
+        chip.disabled = count === 0;
     }
     bar.querySelector('.hint').textContent = `${countRowsLeft(rows)} of ${rows.length} left`;
 }

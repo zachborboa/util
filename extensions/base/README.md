@@ -8,6 +8,7 @@ Always-on base extension.
 - Collapse Gmail's custom sidebar labels that have no unread mail, and point each label's link at its unread messages.
 - Add a sticky bar above the Gmail inbox with a button per label (merged, approved) that picks rows carrying it.
   - Select a label's rows on hover, archive them on click, and clear the selection by hovering Clear.
+  - Dim a label's button while no row carries it, so neither a hover nor a click does anything.
   - Skip approved rows that also carry author, mention or review-requested, since those may still need you.
   - Select the merged rows from the keyboard with * then M.
 - Show a link box at the top of an open Gmail thread or Google Doc that copies the subject or title in bold plus its link in one click; double-click hides the box for a minute.
