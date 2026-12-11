@@ -38,6 +38,9 @@ const ARMED_CONNECTED_BADGE = {
 
 let debugBridgePolling = false;
 
+// Remember the id the server picked at its start, which every poll signs, so a poll collected while the server was down can't be replayed once it's up.
+let serverRunId = null;
+
 // Evaluate through the debugger protocol: extension code can't eval, and the page's own policy blocks injected scripts.
 // Pin the evaluation to one page by its context's uniqueId, or pass null to run in whichever page the tab shows.
 async function evaluateInTab(tabId, code, uniqueContextId) {
@@ -317,23 +320,52 @@ function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Fetch the id the running server picked at its start, or return null when the answer doesn't carry one.
+// Trust it unsigned: a wrong id only gets the poll refused, since the real server checks the id it signed.
+async function fetchServerRunId() {
+    const response = await fetch(DEBUG_BRIDGE_URL + '/run-id', { 'headers': DEBUG_BRIDGE_HEADERS });
+    if (response.status !== 200) {
+        return null;
+    }
+    const body = await response.json();
+    if (typeof body.runId !== 'string') {
+        return null;
+    } else if (!/^[0-9a-f]+$/.test(body.runId)) {
+        return null;
+    }
+    return body.runId;
+}
+
 // Run the next queued command, if there is one, and return how long to wait before asking again.
 // Ask the server to hold the request up to holdMs for a command to land, or pass 0 for an answer right away.
 // Count the server as connected only when its answer carries the pairing token's signature: any program on the port can answer 200 or 204.
 async function runNextCommand(tabId, holdMs) {
     try {
         const pairingToken = await getPairingToken();
+        if (serverRunId === null) {
+            serverRunId = await fetchServerRunId();
+        }
+        if (serverRunId === null) {
+            return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+        }
 
-        // Sign the current time, so the server hands commands only to this extension.
+        // Sign the server's run id and the current time, so the server hands commands only to this extension and only for a poll signed while it was up.
         const signedAt = String(Date.now());
-        const nextSignature = await signText(pairingToken, 'next\n' + signedAt);
+        const nextSignature = await signText(pairingToken, 'next\n' + serverRunId + '\n' + signedAt);
         const response = await fetch(DEBUG_BRIDGE_URL + '/next?holdMs=' + String(holdMs), {
-            'headers': { ...DEBUG_BRIDGE_HEADERS, 'X-Debug-Bridge-Auth': signedAt + '.' + nextSignature },
+            'headers': {
+                ...DEBUG_BRIDGE_HEADERS,
+                'X-Debug-Bridge-Auth': signedAt + '.' + serverRunId + '.' + nextSignature,
+            },
         });
 
         // Treat a refusal as a token mismatch, so a paired install reopens the options page.
         if (response.status === 403) {
             await forgetPairing();
+            return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
+        } else if (response.status === 409) {
+            // Fetch the run id again at the next poll: the server restarted since the last fetch.
+            serverRunId = null;
             return { 'connected': false, 'delayMs': DEBUG_BRIDGE_POLL_MS };
         } else if (response.status === 204) {
             const idleSignature = response.headers.get('X-Debug-Bridge-Signature');

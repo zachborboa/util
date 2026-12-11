@@ -28,6 +28,10 @@ fi
 BRIDGE_TOKEN="$(cat "${token_file}")"
 export BRIDGE_TOKEN
 
+# Pick a fresh id for this run, which every poll signs, so a poll a program on the port collected while the server was down gets refused.
+BRIDGE_RUN_ID="$(openssl rand -hex 16)"
+export BRIDGE_RUN_ID
+
 # Delete queue files older than a day: results can hold page data, and nothing else clears them before a reboot.
 mkdir -p "${BRIDGE_DIR}"
 find "${BRIDGE_DIR}" \

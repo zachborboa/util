@@ -44,18 +44,18 @@ function is_signed(string $text, string $signature, string $bridge_token): bool
     return hash_equals(hash_hmac('sha256', $text, $bridge_token), $signature);
 }
 
-// Check the /next request's signed time, given as "<milliseconds>.<signature>".
+// Check the /next request's signed time and run id, given as "<milliseconds>.<run id>.<signature>".
 function is_signed_recent_request(string $auth, string $bridge_token): bool
 {
-    $parts = explode('.', $auth, 2);
-    if (count($parts) !== 2) {
+    $parts = explode('.', $auth, 3);
+    if (count($parts) !== 3) {
         return false;
     } elseif (!ctype_digit($parts[0])) {
         return false;
     } elseif (abs(microtime(true) * 1000 - (int) $parts[0]) > NEXT_MAX_AGE_MS) {
         return false;
     }
-    return is_signed("next\n{$parts[0]}", $parts[1], $bridge_token);
+    return is_signed("next\n{$parts[1]}\n{$parts[0]}", $parts[2], $bridge_token);
 }
 
 // Refuse requests addressed to any other host, so a site whose domain resolves to this machine can't read commands or plant results.
@@ -86,6 +86,12 @@ if ($bridge_token === false || $bridge_token === '') {
     http_response_code(500);
     exit("Set BRIDGE_TOKEN to the token on the extension's options page.\n");
 }
+
+$run_id = getenv('BRIDGE_RUN_ID');
+if ($run_id === false || $run_id === '') {
+    http_response_code(500);
+    exit("Set BRIDGE_RUN_ID to a random id picked fresh at each server start.\n");
+}
 foreach (['commands', 'sent', 'results'] as $subdir) {
     if (!is_dir("{$bridge_dir}/{$subdir}")) {
         mkdir("{$bridge_dir}/{$subdir}", 0700, true);
@@ -109,12 +115,27 @@ foreach (['', '/commands', '/sent', '/results'] as $subdir) {
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
+// Hand out this run's id, which every /next must sign: a poll a program on the port collected while the server was down signed some other id.
+if ($path === '/run-id' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Content-Type: application/json');
+    echo json_encode(['runId' => $run_id]);
+    exit;
+}
+
 // Hand out the oldest queued command and move it aside so no other tab runs it too.
 if ($path === '/next' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     // Log the refusal, since a token mismatch otherwise shows only as eval.sh timing out.
     if (!is_signed_recent_request($_SERVER['HTTP_X_DEBUG_BRIDGE_AUTH'] ?? '', $bridge_token)) {
         log_line("Refusing /next: bad or stale signature; does BRIDGE_TOKEN match the extension's options page?");
         http_response_code(403);
+        exit;
+    }
+
+    // Answer a distinct status for a poll signed for an earlier run, so the extension fetches the new id instead of taking it for a token mismatch.
+    $auth_run_id = explode('.', $_SERVER['HTTP_X_DEBUG_BRIDGE_AUTH'], 3)[1];
+    if ($auth_run_id !== $run_id) {
+        log_line('Refusing /next: signed for another server run; the extension fetches the new run id and retries.');
+        http_response_code(409);
         exit;
     }
 

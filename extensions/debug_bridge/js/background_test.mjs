@@ -17,6 +17,7 @@ import vm from 'node:vm';
 
 const BRIDGE_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BRIDGE_TOKEN = 'ab'.repeat(32);
+const BRIDGE_RUN_ID = 'cd'.repeat(16);
 const ARMED_ORIGIN = 'https://armed.test';
 const ARMED_TAB_ID = 7;
 const MAIN_FRAME_ID = 'main-frame';
@@ -53,6 +54,31 @@ async function waitForPort(port) {
         await new Promise((resolve) => setTimeout(resolve, 50));
     }
     throw new Error('server never opened port ' + port);
+}
+
+// Start the real server under a run id of the test's choosing, so a test can play a server restart.
+async function startServer(runId) {
+    const port = await findFreePort();
+    const child = spawn('php', ['-S', `127.0.0.1:${port}`, path.join(BRIDGE_ROOT, 'server.php')], {
+        'env': { ...process.env, 'BRIDGE_DIR': bridgeDir, 'BRIDGE_RUN_ID': runId, 'BRIDGE_TOKEN': BRIDGE_TOKEN },
+        'stdio': 'ignore',
+    });
+    await waitForPort(port);
+    return { 'process': child, 'url': `http://127.0.0.1:${port}` };
+}
+
+// Sign a /next header the way background.js does, for a test playing a program that replays one.
+async function signNextAuth(runId, signedAt) {
+    const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(BRIDGE_TOKEN),
+        { 'hash': 'SHA-256', 'name': 'HMAC' },
+        false,
+        ['sign'],
+    );
+    const text = 'next\n' + runId + '\n' + signedAt;
+    const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+    return signedAt + '.' + runId + '.' + Buffer.from(signature).toString('hex');
 }
 
 // Build a fresh copy of the extension with stubbed Chrome APIs, so each test starts from its own storage and tab state.
@@ -202,13 +228,9 @@ before(async () => {
     }
     fs.chmodSync(bridgeDir, 0o700);
 
-    const serverPort = await findFreePort();
-    serverProcess = spawn('php', ['-S', `127.0.0.1:${serverPort}`, path.join(BRIDGE_ROOT, 'server.php')], {
-        'env': { ...process.env, 'BRIDGE_DIR': bridgeDir, 'BRIDGE_TOKEN': BRIDGE_TOKEN },
-        'stdio': 'ignore',
-    });
-    serverUrl = `http://127.0.0.1:${serverPort}`;
-    await waitForPort(serverPort);
+    const server = await startServer(BRIDGE_RUN_ID);
+    serverProcess = server.process;
+    serverUrl = server.url;
 
     // Play a program squatting on the port: answer every request with an unsigned 204.
     squatter = http.createServer((request, response) => {
@@ -331,7 +353,11 @@ test('forged command never gets the extension to sign a result the real server s
     // Play a program squatting on the port: serve a forged command naming that id, and keep whatever result comes back.
     const captured = [];
     const forger = http.createServer((request, response) => {
-        if (request.method === 'GET') {
+        if (request.url === '/run-id') {
+            response.writeHead(200, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify({ 'runId': 'ef'.repeat(16) }));
+            return;
+        } else if (request.method === 'GET') {
             response.writeHead(200, { 'Content-Type': 'application/json' });
             response.end(
                 JSON.stringify({ 'code': '1', 'id': id, 'issuedAt': Date.now(), 'signature': '00'.repeat(32) }),
@@ -366,6 +392,71 @@ test('forged command never gets the extension to sign a result the real server s
         });
     }
     assert.equal(fs.existsSync(path.join(bridgeDir, 'results', id + '.json')), false);
+});
+
+test('poll a program on the port collected while the server was down never takes a command', async () => {
+    // Play a program squatting on the port while the server is down: hand out a run id of its own and keep the poll's header.
+    let capturedAuth = null;
+    const recorder = http.createServer((request, response) => {
+        if (request.url === '/run-id') {
+            response.writeHead(200, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify({ 'runId': 'ef'.repeat(16) }));
+            return;
+        }
+        capturedAuth = request.headers['x-debug-bridge-auth'];
+        response.writeHead(500);
+        response.end();
+    });
+    await new Promise((resolve) => recorder.listen(0, '127.0.0.1', resolve));
+    const extension = loadExtension();
+    extension.state.baseUrl = `http://127.0.0.1:${recorder.address().port}`;
+    try {
+        await extension.runNextCommand(ARMED_TAB_ID, 0);
+    } finally {
+        await new Promise((resolve) => recorder.close(resolve));
+    }
+
+    // Replay the header to the real server once it's up, asking for a hold, with a command queued.
+    const id = queueCommand('document.title');
+    const response = await fetch(serverUrl + '/next?holdMs=1000', {
+        'headers': { 'X-Debug-Bridge': '1', 'X-Debug-Bridge-Auth': capturedAuth },
+    });
+    assert.equal(response.status, 409);
+    assert.equal(fs.existsSync(path.join(bridgeDir, 'commands', id + '.js')), true);
+});
+
+test('poll signed for the running server takes a command', async () => {
+    // Pin the check above to the run id: the same replay, signed for this run, does take the command.
+    const id = queueCommand('document.title');
+    const response = await fetch(serverUrl + '/next?holdMs=0', {
+        'headers': {
+            'X-Debug-Bridge': '1',
+            'X-Debug-Bridge-Auth': await signNextAuth(BRIDGE_RUN_ID, String(Date.now())),
+        },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).id, id);
+});
+
+test('extension fetches the new run id after the server restarts and runs the next command', async () => {
+    const extension = loadExtension();
+    assert.equal((await extension.runNextCommand(ARMED_TAB_ID, 0)).connected, true);
+
+    // Play a restart: point the extension at a server started under another run id.
+    const restarted = await startServer('12'.repeat(16));
+    extension.state.baseUrl = restarted.url;
+    try {
+        const refused = await extension.runNextCommand(ARMED_TAB_ID, 0);
+        assert.equal(refused.connected, false);
+        assert.equal(extension.state.local.paired, true);
+
+        const id = queueCommand('document.title');
+        const poll = await extension.runNextCommand(ARMED_TAB_ID, 0);
+        assert.equal(poll.connected, true);
+        assert.equal(readResult(id).value, 'title on ' + ARMED_ORIGIN);
+    } finally {
+        restarted.process.kill();
+    }
 });
 
 test('eval.sh prints control characters from the page as escapes', async () => {
