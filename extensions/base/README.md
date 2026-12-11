@@ -13,6 +13,7 @@ Always-on base extension.
   - Select the merged rows from the keyboard with * then M.
 - Show a link box at the top of an open Gmail thread or Google Doc that copies the subject or title in bold plus its link in one click; double-click hides the box for a minute.
 - Open the pull request itself when a GitHub commit-range link (`/pull/<number>/changes/<sha>..<sha>`) points at commits a force-push rewrote away.
+- Open a GitHub pull request's full changes when a commit-range link holds only a merge commit with no file changes, as a review link does when the only push since your last review merged in the base branch.
 - Add an LGTM button beside Submit review on a GitHub pull request's changes page that approves with an `LGTM` comment in one click.
 - Jump between a GitHub pull request's changed files with J and K, so a review can go file by file from the keyboard.
 - Go up from a GitHub pull request's changes to its Conversation tab with U.
