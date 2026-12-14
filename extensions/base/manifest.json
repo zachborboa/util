@@ -134,6 +134,14 @@
       "matches": [
         "https://example.com/*"
       ]
+    },
+    {
+      "js": [
+        "youtube/theater_mode/content_script.js"
+      ],
+      "matches": [
+        "https://www.youtube.com/*"
+      ]
     }
   ],
   "description": "Always-on base extension.",
