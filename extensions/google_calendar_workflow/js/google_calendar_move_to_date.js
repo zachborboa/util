@@ -57,6 +57,10 @@ class GoogleCalendarWorkflow {
     // Amount of time can elapse before list of recent characters pressed is reset.
     keystrokeDelay = 1000;
 
+    // Hold the latest "c" duplicate so an "l" pressed right after can move the copy to the next day.
+    pendingDuplicate = null;
+    pendingDuplicateTime = 0;
+
     LABEL_AND_CHAR_TO_ACTION = {
         // button label, button action.
         '*': 'toggle-prefix',
@@ -1397,9 +1401,20 @@ class GoogleCalendarWorkflow {
             this.clickEventBubbleDeleteButton();
 
             // Copy event (duplicate).
-        } else if (eventBubble && character === 'c') {
+        } else if (eventBubble && character === 'c' && !event.repeat) {
             this.debug && console.log('copy event');
-            this.clickEventBubbleOptionsDuplicate();
+            this.pendingDuplicate = this.clickEventBubbleOptionsDuplicate();
+            this.pendingDuplicateTime = Date.now();
+
+            // Copy event to the next day ("c" then "l", or "l" while holding "c").
+        } else if (character === 'l' && this.isDuplicatePending()) {
+            this.debug && console.log('copy event to next day');
+
+            // Keep the "l" out of the copy's focused title field.
+            event.preventDefault();
+            var pendingDuplicate = this.pendingDuplicate;
+            this.pendingDuplicate = null;
+            pendingDuplicate.then(() => this.changeEditPageEventDay('increase'));
 
             // Move event.
         } else if (eventBubble && character === 'm') {
@@ -1508,6 +1523,16 @@ class GoogleCalendarWorkflow {
             if (event.getModifierState('CapsLock')) {
                 alert('Error: caps lock is on');
             }
+        }
+    }
+
+    isDuplicatePending() {
+        if (this.pendingDuplicate === null) {
+            return false;
+        } else if (Date.now() - this.pendingDuplicateTime > this.keystrokeDelay) {
+            return false;
+        } else {
+            return true;
         }
     }
 
