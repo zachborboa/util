@@ -164,10 +164,11 @@ class GoogleCalendarWorkflow {
         this.cleaningUpEventsCanceled = false;
 
         if (this.env === PROD_ENV) {
+            // Listen for shortcuts at once; they need only the controls added above, not the calendar grid.
+            this.addEventListeners();
             setTimeout(() => {
                 this.updateMoveToDate();
                 this.restoreUserSettings();
-                this.addEventListeners();
             }, 5000);
         }
     }
