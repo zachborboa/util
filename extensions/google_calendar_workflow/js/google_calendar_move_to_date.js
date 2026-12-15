@@ -2089,41 +2089,46 @@ class GoogleCalendarWorkflow {
 
     changeSelectedEventDay(direction) {
         this.debug && console.group('changeSelectedEventDay:', direction);
-        this.clickEventBubbleEditButton()
-            .then(() => this.waitUntilOnEventEditPage())
-            .then(([startDateInput, endDateInput, eventTitleInput]) => {
-                this.debug && console.log('on event edit page');
-                this.debug && console.log('will change selected event day:', direction);
+        this.clickEventBubbleEditButton().then(() => this.changeEditPageEventDay(direction));
 
-                var fn;
-                if (direction === 'decrease') {
-                    fn = this.getPreviousDayFormatted;
-                } else if (direction === 'increase') {
-                    fn = this.getNextDayFormatted;
-                }
-                // this.debug && console.log('fn:', fn);
+        this.debug && console.groupEnd();
+    }
 
-                var startDateInputValue = startDateInput.value;
-                this.debug && console.log('startDateInputValue:', startDateInputValue);
+    changeEditPageEventDay(direction) {
+        this.debug && console.group('changeEditPageEventDay:', direction);
+        this.waitUntilOnEventEditPage().then(([startDateInput, endDateInput, eventTitleInput]) => {
+            this.debug && console.log('on event edit page');
+            this.debug && console.log('will change selected event day:', direction);
 
-                var newStartDateInputValue = fn.call(this, new Date(startDateInputValue));
-                this.debug && console.log('newStartDateInputValue:', newStartDateInputValue);
+            var fn;
+            if (direction === 'decrease') {
+                fn = this.getPreviousDayFormatted;
+            } else if (direction === 'increase') {
+                fn = this.getNextDayFormatted;
+            }
+            // this.debug && console.log('fn:', fn);
 
-                var endDateInputValue = endDateInput.value;
-                this.debug && console.log('endDateInputValue:', endDateInputValue);
+            var startDateInputValue = startDateInput.value;
+            this.debug && console.log('startDateInputValue:', startDateInputValue);
 
-                var newEndDateInputValue = fn.call(this, new Date(endDateInputValue));
-                this.debug && console.log('newEndDateInputValue:', newEndDateInputValue);
+            var newStartDateInputValue = fn.call(this, new Date(startDateInputValue));
+            this.debug && console.log('newStartDateInputValue:', newStartDateInputValue);
 
-                Promise.resolve()
-                    .then(() => setInputValue(startDateInput, newStartDateInputValue))
-                    .then(() => setInputValue(endDateInput, newEndDateInputValue))
-                    .then(() => eventTitleInput.focus())
-                    .then(() => {
-                        this.debug && console.log('done updating start and end dates');
-                        this.eventPageClickSaveButton();
-                    });
-            });
+            var endDateInputValue = endDateInput.value;
+            this.debug && console.log('endDateInputValue:', endDateInputValue);
+
+            var newEndDateInputValue = fn.call(this, new Date(endDateInputValue));
+            this.debug && console.log('newEndDateInputValue:', newEndDateInputValue);
+
+            Promise.resolve()
+                .then(() => setInputValue(startDateInput, newStartDateInputValue))
+                .then(() => setInputValue(endDateInput, newEndDateInputValue))
+                .then(() => eventTitleInput.focus())
+                .then(() => {
+                    this.debug && console.log('done updating start and end dates');
+                    this.eventPageClickSaveButton();
+                });
+        });
 
         this.debug && console.groupEnd();
     }
