@@ -1072,8 +1072,10 @@ class GoogleCalendarWorkflow {
                 this.debug && console.groupEnd();
                 resolve(editEventButton);
             } else {
-                this.debug && console.warn('editEventButton not found', editEventButton);
                 this.debug && console.groupEnd();
+
+                // Reject so the caller's chain stops with an error, never waiting on an edit page that won't open.
+                reject(new Error('Edit event button not found'));
             }
         });
     }
