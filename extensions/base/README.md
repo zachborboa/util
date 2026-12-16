@@ -6,8 +6,11 @@ Always-on base extension.
 - Open chosen links in a background tab on a plain click, as Cmd(⌘) + click would, so focus stays on the page; each site's rule file names the links, which show a trailing open-in-new-tab icon and the alias cursor.
 - Make Gmail suck less: restore the older, denser styling, show email bodies in a fixed-width font, and hide nags and AI Overview.
 - Collapse Gmail's custom sidebar labels that have no unread mail, and point each label's link at its unread messages.
-- Add a sticky bar above the Gmail inbox with a button per label (merged, approved) that picks rows carrying it.
+- Add a sticky bar above the Gmail inbox with a button per label (merged, approved, jira, github) that picks rows carrying it.
   - Open a Gmail search for a label's inbox rows with its Search button, skipping the same labels its select button skips.
+  - Pick which label buttons this machine shows from the extension's options page; the choice stays on this machine.
+    - Leave the Jira button off until ticked there, since only a machine getting Jira mail needs it.
+    - Leave the GitHub button off until ticked there too.
   - Turn off the select experiment below by setting `localStorage` key `base-gmail-triage-select-experiment` to `off` from the console, then refreshing the tab; it's on by default.
   - Select a label's rows on hover, archive them on click, and clear the selection by hovering Clear (select experiment).
   - Dim a label's button while no row carries it, so neither a hover nor a click does anything (select experiment).

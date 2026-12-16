@@ -16,6 +16,9 @@ const EDGE_ATTRIBUTE = 'data-base-triage-label';
 // Turn the select experiment off by setting this localStorage key to "off" from the console.
 const SELECT_EXPERIMENT_STORAGE_KEY = 'base-gmail-triage-select-experiment';
 
+// Share the chips this machine shows with an injected test copy, which runs in the page and can't reach extension storage.
+const SHOWN_ATTRIBUTE = 'data-base-triage-shown';
+
 // List one button per Gmail label; a row carrying several labels takes the edge color of the first one listed.
 // Skip rows carrying any of a button's skipped labels, so archiving it can't take mail that still asks something of you.
 // "*" then "m" - Select the rows labeled merged.
@@ -26,6 +29,7 @@ const LABEL_BUTTONS = [
         text: 'Merged',
         key: 'm',
         color: '#8250df',
+        shownByDefault: true,
     },
     {
         label: 'approved',
@@ -33,6 +37,23 @@ const LABEL_BUTTONS = [
         text: 'Approved',
         key: null,
         color: '#1a7f37',
+        shownByDefault: true,
+    },
+    {
+        label: 'jira',
+        skippedLabels: [],
+        text: 'Jira',
+        key: null,
+        color: '#0c66e4',
+        shownByDefault: false,
+    },
+    {
+        label: 'github',
+        skippedLabels: [],
+        text: 'GitHub',
+        key: null,
+        color: '#59636e',
+        shownByDefault: false,
     },
 ];
 
@@ -44,6 +65,9 @@ function isSelectExperimentOn() {
 
 // Read the setting once at load, since the chips get built once; refresh the tab to apply a change.
 const selectExperimentOn = isSelectExperimentOn();
+
+// Hold the buttons this machine shows, picked from LABEL_BUTTONS once the settings load.
+let shownButtons = [];
 
 function rowLabels(row) {
     const labels = [];
@@ -83,7 +107,7 @@ function isRowWanted(row, button) {
 function markRowEdges(rows) {
     for (const row of rows) {
         let edgeLabel = null;
-        for (const button of LABEL_BUTTONS) {
+        for (const button of shownButtons) {
             if (isRowWanted(row, button)) {
                 edgeLabel = button.label;
                 break;
@@ -271,11 +295,11 @@ function buildBar() {
     bar.id = BAR_ID;
     if (selectExperimentOn) {
         bar.append(buildClearChip());
-        for (const button of LABEL_BUTTONS) {
+        for (const button of shownButtons) {
             bar.append(buildLabelChip(button));
         }
     }
-    for (const button of LABEL_BUTTONS) {
+    for (const button of shownButtons) {
         bar.append(buildSearchChip(button));
     }
     if (selectExperimentOn) {
@@ -307,7 +331,7 @@ function countRowsLeft(rows) {
 }
 
 function updateSelectChips(bar, rows) {
-    for (const button of LABEL_BUTTONS) {
+    for (const button of shownButtons) {
         let count = 0;
         for (const row of rows) {
             if (isRowWanted(row, button)) {
@@ -361,7 +385,7 @@ function isStarArmed() {
 }
 
 function buttonForKey(key) {
-    for (const button of LABEL_BUTTONS) {
+    for (const button of shownButtons) {
         if (button.key === key) {
             return button;
         }
@@ -395,12 +419,110 @@ function handleKeydown(event) {
     selectButtonRows(button);
 }
 
+function hasExtensionStorage() {
+    if (typeof chrome === 'undefined') {
+        return false;
+    }
+    return chrome.storage !== undefined;
+}
+
+function defaultShownLabels() {
+    const labels = [];
+    for (const button of LABEL_BUTTONS) {
+        if (button.shownByDefault) {
+            labels.push(button.label);
+        }
+    }
+    return labels;
+}
+
+// List every chip for the options page, so its checkboxes always match the code running here.
+async function saveChips() {
+    const chips = [];
+    for (const button of LABEL_BUTTONS) {
+        chips.push({
+            label: button.label,
+            text: button.text,
+            shownByDefault: button.shownByDefault,
+        });
+    }
+    await chrome.storage.local.set({ [CHIPS_KEY]: chips });
+}
+
+// Read the labels to show from extension storage, falling back to each button's default until the options page saves a choice.
+async function storedShownLabels() {
+    const stored = await chrome.storage.local.get(SHOWN_KEY);
+    const shown = stored[SHOWN_KEY];
+    if (shown === undefined) {
+        return defaultShownLabels();
+    }
+    const labels = [];
+    for (const button of LABEL_BUTTONS) {
+        if (shown[button.label] === undefined) {
+            if (button.shownByDefault) {
+                labels.push(button.label);
+            }
+        } else if (shown[button.label]) {
+            labels.push(button.label);
+        }
+    }
+    return labels;
+}
+
+// Read the labels the installed copy shared, so an injected test copy shows the same chips; with no installed copy running, show the defaults.
+function sharedShownLabels() {
+    const shared = document.documentElement.getAttribute(SHOWN_ATTRIBUTE);
+    if (shared === null) {
+        return defaultShownLabels();
+    }
+    return JSON.parse(shared);
+}
+
+function showLabels(labels) {
+    shownButtons = [];
+    for (const button of LABEL_BUTTONS) {
+        if (labels.includes(button.label)) {
+            shownButtons.push(button);
+        }
+    }
+
+    // Rebuild the bar on the next refresh, since it builds its chips only once.
+    const bar = document.getElementById(BAR_ID);
+    if (bar !== null) {
+        bar.remove();
+    }
+}
+
+async function loadShownLabels() {
+    if (!hasExtensionStorage()) {
+        showLabels(sharedShownLabels());
+        return;
+    }
+    await saveChips();
+    const labels = await storedShownLabels();
+    document.documentElement.setAttribute(SHOWN_ATTRIBUTE, JSON.stringify(labels));
+    showLabels(labels);
+}
+
+// Apply a choice saved from the options page right away, so the open tab needs no refresh.
+function handleStorageChange(changes, areaName) {
+    if (areaName !== 'local') {
+        return;
+    } else if (changes[SHOWN_KEY] === undefined) {
+        return;
+    }
+    loadShownLabels().then(refresh);
+}
+
 const retireController = new AbortController();
 let refreshTimer = null;
 
 function retire() {
     retireController.abort();
     clearInterval(refreshTimer);
+    if (hasExtensionStorage()) {
+        chrome.storage.onChanged.removeListener(handleStorageChange);
+    }
     const bar = document.getElementById(BAR_ID);
     if (bar !== null) {
         bar.remove();
@@ -419,6 +541,19 @@ if (selectExperimentOn) {
     window.addEventListener('keydown', handleKeydown, { capture: true, signal: retireController.signal });
 }
 
-installStyle();
-refresh();
-refreshTimer = setInterval(refresh, REFRESH_INTERVAL_MS);
+async function start() {
+    installStyle();
+    await loadShownLabels();
+
+    // Stay down if a newer copy retired this one while the settings loaded.
+    if (retireController.signal.aborted) {
+        return;
+    }
+    if (hasExtensionStorage()) {
+        chrome.storage.onChanged.addListener(handleStorageChange);
+    }
+    refresh();
+    refreshTimer = setInterval(refresh, REFRESH_INTERVAL_MS);
+}
+
+start();

@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <title>Base</title>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                margin: 2em;
+                max-width: 60em;
+            }
+            label {
+                display: block;
+                margin: 0.25em 0;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Base</h1>
+        <h2>Gmail triage bar</h2>
+        <p>Pick the label buttons this machine shows above the Gmail inbox. The choice stays on this machine.</p>
+        <div id="gmail-triage-chips"></div>
+        <p id="gmail-triage-no-chips" hidden>Open Gmail once, so the extension can list its buttons here.</p>
+        <script src="gmail/triage_select/storage_keys.js"></script>
+        <script src="options.js"></script>
+    </body>
+</html>
