@@ -37,5 +37,5 @@ Always-on base extension.
   - Select the closed (red) ones with * then C.
   - Select the merged (purple) ones with * then M.
 - Open each notification on GitHub's notifications page in a background tab on a plain click, so the list stays in front.
-- Open each pull request on GitHub's pull requests dashboard in a background tab on a plain click, so the list stays in front.
+- Open each pull request on GitHub's pull requests dashboard and on each repository's pull list in a background tab on a plain click, so the list stays in front.
 - Switch each YouTube video into theater mode as it opens, including videos opened from within YouTube.
