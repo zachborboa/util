@@ -18,6 +18,7 @@ Always-on base extension.
 - Open the pull request itself when a GitHub commit-range link (`/pull/<number>/changes/<sha>..<sha>`) points at commits a force-push rewrote away.
 - Open a GitHub pull request's full changes when a commit-range link holds only a merge commit with no file changes, as a review link does when the only push since your last review merged in the base branch.
 - Add an LGTM button beside Submit review on a GitHub pull request's changes page that approves with an `LGTM` comment in one click.
+- Click Confirm auto-merge on a GitHub pull request as soon as Enable auto-merge opens it, so auto-merge with the default commit message takes one click.
 - Jump between a GitHub pull request's changed files with J and K, so a review can go file by file from the keyboard.
 - Go up from a GitHub pull request's changes to its Conversation tab with U.
 - Make the frame follow the scroll on a GitHub pull request's changes by setting `localStorage` key `base-github-pull-file-cursor-scroll-framing` to `on` from the console; without it the frame stays on the file J, K, M or a click went to.

@@ -76,6 +76,14 @@
     },
     {
       "js": [
+        "github/pull_auto_merge_confirm/content_script.js"
+      ],
+      "matches": [
+        "https://github.com/*/*/pull/*"
+      ]
+    },
+    {
+      "js": [
         "github/pull_draft_reviewers_warning/content_script.js"
       ],
       "matches": [
