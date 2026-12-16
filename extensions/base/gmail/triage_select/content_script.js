@@ -153,6 +153,9 @@ function installStyle() {
     // Wrap the bar onto its own line inside the sticky toolbar: on the toolbar's line, the buttons Gmail adds on selection push it out from under the mouse.
     css += `[gh="tm"]:has(> #${BAR_ID}) { flex-wrap: wrap; height: auto; }\n`;
 
+    // Keep the toolbar its full height on search pages, where it shares a fixed-height column with the list and would otherwise shrink, letting the bar spill over the first row.
+    css += `[gh="tm"]:has(> #${BAR_ID}) { flex-shrink: 0; }\n`;
+
     // Lift the bar above the wrapper's absolutely positioned ::before backdrop, which otherwise swallows every mouse event aimed at the bar.
     css += `#${BAR_ID} { position: relative; z-index: 1; flex-basis: 100%; box-sizing: border-box; display: flex; gap: 8px; align-items: center; padding: 8px 16px; font: 13px/1.4 "Google Sans", Roboto, sans-serif; }\n`;
     css += `#${BAR_ID} button { display: flex; gap: 6px; align-items: center; border: 1px solid #dadce0; border-radius: 16px; background: #fff; padding: 4px 12px; cursor: pointer; font: inherit; }\n`;
