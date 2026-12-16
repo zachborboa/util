@@ -289,6 +289,23 @@ function countRowsLeft(rows) {
     return left;
 }
 
+function updateSelectChips(bar, rows) {
+    for (const button of LABEL_BUTTONS) {
+        let count = 0;
+        for (const row of rows) {
+            if (isRowWanted(row, button)) {
+                count++;
+            }
+        }
+        const chip = bar.querySelector(`button[data-label="${button.label}"]`);
+        chip.querySelector('.count').textContent = String(count);
+
+        // Disable a chip with no rows to pick, so it reads as dimmed and a click can't archive.
+        chip.disabled = count === 0;
+    }
+    bar.querySelector('.hint').textContent = `${countRowsLeft(rows)} of ${rows.length} left`;
+}
+
 function refresh() {
     const rows = visibleRows();
     if (rows.length === 0) {
@@ -306,20 +323,7 @@ function refresh() {
         stickyToolbar.append(bar);
     }
 
-    for (const button of LABEL_BUTTONS) {
-        let count = 0;
-        for (const row of rows) {
-            if (isRowWanted(row, button)) {
-                count++;
-            }
-        }
-        const chip = bar.querySelector(`button[data-label="${button.label}"]`);
-        chip.querySelector('.count').textContent = String(count);
-
-        // Disable a chip with no rows to pick, so it reads as dimmed and a click can't archive.
-        chip.disabled = count === 0;
-    }
-    bar.querySelector('.hint').textContent = `${countRowsLeft(rows)} of ${rows.length} left`;
+    updateSelectChips(bar, rows);
 }
 
 function isTypingTarget(element) {
