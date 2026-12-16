@@ -12,7 +12,7 @@ function openClicksInBackgroundTabs(linkSelector, iconTargetSelector = '') {
 ${iconHostSelector}::after { content: ''; display: inline-block; width: 0.75em; height: 0.75em; margin-left: 0.3em; vertical-align: baseline; background-color: currentColor; mask: ${iconUrl} center / contain no-repeat; opacity: 0.7; }`;
     document.head.append(hintStyle);
 
-    document.addEventListener('click', function (event) {
+    function openLinkInBackgroundTab(event) {
         const link = event.target.closest(linkSelector);
 
         // Leave every other click to the browser: a modified or middle click already picks its own tab.
@@ -41,5 +41,7 @@ ${iconHostSelector}::after { content: ''; display: inline-block; width: 0.75em; 
             type: 'open_background_tab',
             url: link.href,
         });
-    });
+    }
+
+    document.addEventListener('click', openLinkInBackgroundTab);
 }
