@@ -25,7 +25,7 @@ const LABEL_BUTTONS = [
     },
     {
         label: 'approved',
-        skippedLabels: ['author', 'mention', 'review-requested'],
+        skippedLabels: ['author', 'review-requested'],
         text: 'Approved',
         key: null,
         color: '#1a7f37',
