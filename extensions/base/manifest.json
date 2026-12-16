@@ -120,7 +120,8 @@
     {
       "js": [
         "any_site/open_clicks_in_background_tabs/content_script.js",
-        "github/notifications_background_tabs/content_script.js"
+        "github/notifications_background_tabs/content_script.js",
+        "github/pulls_background_tabs/content_script.js"
       ],
       "matches": [
         "https://github.com/*"
