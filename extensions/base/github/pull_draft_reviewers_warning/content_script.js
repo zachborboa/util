@@ -12,6 +12,11 @@ function isDeferredCodeOwner(reviewersForm, reviewer) {
     return reviewersForm.querySelector('#' + CSS.escape(deferredId)) !== null;
 }
 
+// Skip a reviewer GitHub only suggests; the sidebar lists them under Suggestions with a Request button, but nobody has asked them to review.
+function isSuggestedReviewer(reviewer) {
+    return reviewer.parentElement.querySelector('.js-suggested-reviewer') !== null;
+}
+
 // Count people and teams only; the sidebar lists Copilot too, but Copilot has no review queue to miss the pull request in.
 function hasHumanReviewer() {
     const reviewersForm = document.querySelector('form[aria-label="Select reviewers"]');
@@ -22,6 +27,8 @@ function hasHumanReviewer() {
         if (reviewer.dataset.hovercardType === 'copilot') {
             continue;
         } else if (isDeferredCodeOwner(reviewersForm, reviewer)) {
+            continue;
+        } else if (isSuggestedReviewer(reviewer)) {
             continue;
         }
         return true;
