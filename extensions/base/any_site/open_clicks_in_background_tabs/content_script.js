@@ -43,5 +43,6 @@ ${iconHostSelector}::after { content: ''; display: inline-block; width: 0.75em; 
         });
     }
 
-    document.addEventListener('click', openLinkInBackgroundTab);
+    // Listen in the capture phase, so the click is claimed before a router link below the document soft-navigates in place.
+    document.addEventListener('click', openLinkInBackgroundTab, { capture: true });
 }
