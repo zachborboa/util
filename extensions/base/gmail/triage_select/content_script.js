@@ -1,4 +1,5 @@
-// Add a sticky bar above the Gmail inbox whose buttons pick rows by label: hover one to select its rows, click it to archive them.
+// Add a sticky bar above the Gmail inbox whose buttons search for rows by label.
+// Add select chips too while the select experiment is on: hover one to select its rows, click it to archive them.
 
 // Give a reader time to reach the second key after "*", without letting a stray "*" arm a much later one.
 const CHORD_TIMEOUT_MS = 1500;
@@ -11,6 +12,9 @@ const RETIRED_EVENT = 'base-content-script-retired';
 const BAR_ID = 'base-gmail-triage-bar';
 const STYLE_ID = 'base-gmail-triage-style';
 const EDGE_ATTRIBUTE = 'data-base-triage-label';
+
+// Turn the select experiment off by setting this localStorage key to "off" from the console.
+const SELECT_EXPERIMENT_STORAGE_KEY = 'base-gmail-triage-select-experiment';
 
 // List one button per Gmail label; a row carrying several labels takes the edge color of the first one listed.
 // Skip rows carrying any of a button's skipped labels, so archiving it can't take mail that still asks something of you.
@@ -33,6 +37,13 @@ const LABEL_BUTTONS = [
 ];
 
 let starPressedAt = null;
+
+function isSelectExperimentOn() {
+    return localStorage.getItem(SELECT_EXPERIMENT_STORAGE_KEY) !== 'off';
+}
+
+// Read the setting once at load, since the chips get built once; refresh the tab to apply a change.
+const selectExperimentOn = isSelectExperimentOn();
 
 function rowLabels(row) {
     const labels = [];
@@ -146,8 +157,10 @@ function installStyle() {
     const style = document.createElement('style');
     style.id = STYLE_ID;
     let css = '';
-    for (const button of LABEL_BUTTONS) {
-        css += `tr.zA[${EDGE_ATTRIBUTE}="${button.label}"] { box-shadow: inset 4px 0 0 ${button.color}; }\n`;
+    if (selectExperimentOn) {
+        for (const button of LABEL_BUTTONS) {
+            css += `tr.zA[${EDGE_ATTRIBUTE}="${button.label}"] { box-shadow: inset 4px 0 0 ${button.color}; }\n`;
+        }
     }
 
     // Wrap the bar onto its own line inside the sticky toolbar: on the toolbar's line, the buttons Gmail adds on selection push it out from under the mouse.
@@ -256,16 +269,20 @@ function buildSearchChip(button) {
 function buildBar() {
     const bar = document.createElement('div');
     bar.id = BAR_ID;
-    bar.append(buildClearChip());
-    for (const button of LABEL_BUTTONS) {
-        bar.append(buildLabelChip(button));
+    if (selectExperimentOn) {
+        bar.append(buildClearChip());
+        for (const button of LABEL_BUTTONS) {
+            bar.append(buildLabelChip(button));
+        }
     }
     for (const button of LABEL_BUTTONS) {
         bar.append(buildSearchChip(button));
     }
-    const hint = document.createElement('span');
-    hint.className = 'hint';
-    bar.append(hint);
+    if (selectExperimentOn) {
+        const hint = document.createElement('span');
+        hint.className = 'hint';
+        bar.append(hint);
+    }
     return bar;
 }
 
@@ -311,7 +328,9 @@ function refresh() {
     if (rows.length === 0) {
         return;
     }
-    markRowEdges(rows);
+    if (selectExperimentOn) {
+        markRowEdges(rows);
+    }
     let bar = document.getElementById(BAR_ID);
     if (bar === null) {
         bar = buildBar();
@@ -322,8 +341,9 @@ function refresh() {
     } else if (bar.parentElement !== stickyToolbar) {
         stickyToolbar.append(bar);
     }
-
-    updateSelectChips(bar, rows);
+    if (selectExperimentOn) {
+        updateSelectChips(bar, rows);
+    }
 }
 
 function isTypingTarget(element) {
@@ -395,7 +415,9 @@ function retire() {
 // Retire any copy already running before listening, so a re-injected edit replaces it.
 document.dispatchEvent(new Event(RETIRE_EVENT));
 document.addEventListener(RETIRE_EVENT, retire, { signal: retireController.signal });
-window.addEventListener('keydown', handleKeydown, { capture: true, signal: retireController.signal });
+if (selectExperimentOn) {
+    window.addEventListener('keydown', handleKeydown, { capture: true, signal: retireController.signal });
+}
 
 installStyle();
 refresh();
