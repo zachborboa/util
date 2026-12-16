@@ -22,6 +22,7 @@ Keep the extension off at `chrome://extensions` except while debugging: it holds
   - Click the icon again, or press Cancel on Chrome's debugging bar, to disarm.
 - Run an expression in that tab and print its result: `./eval.sh 'document.title'`, or pipe a longer script to `./eval.sh` on stdin
 - Try an edited content script in that tab before the installed extension picks it up: `./inject_content_script.sh <content_script.js>`
+  - Pass every file the manifest lists for a script that spans several, in the manifest's order.
   - Opt a script into retiring so the edit replaces the copy already running, the way `base/github/pull_file_cursor/content_script.js` does:
     - Register every listener with one `AbortController`'s signal.
     - Dispatch a retire event named for the script on load, before listening for it, so a new copy retires the old one.

@@ -4,6 +4,9 @@
 # Usage:
 #   ./inject_content_script.sh ../base/github/pull_file_cursor/content_script.js
 #
+# Pass every file the manifest lists for the script, in the manifest's order, when it spans several:
+#   ./inject_content_script.sh <first_file.js> <second_file.js>
+#
 # A script that opts into retiring (see the README) replaces the copy already running; any other runs beside it until the tab is refreshed.
 
 set -o errexit
@@ -12,13 +15,16 @@ set -o pipefail
 
 source "$(dirname "$0")/queue_command.inc.sh"
 
-if [[ $# -ne 1 ]]; then
-    echo "Usage: $0 <content_script.js>" >&2
+if [[ $# -lt 1 ]]; then
+    echo "Usage: $0 <content_script.js> [<content_script.js> ...]" >&2
     exit 1
 fi
 
-script_path="$1"
-script="$(cat "${script_path}")"
+# Join the files into one script, so a later file sees the constants an earlier one declares, as it does in the extension.
+script=""
+for script_path in "$@"; do
+    script+="$(cat "${script_path}")"$'\n'
+done
 
 # Count the copies that announce their retirement while the script loads, so the output says whether the edit replaced the running copy.
 # Wrap the script in its own function scope: the bridge keeps one scope across commands, so a second injection would collide on every top-level const.
