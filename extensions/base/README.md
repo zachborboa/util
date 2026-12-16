@@ -11,6 +11,7 @@ Always-on base extension.
   - Dim a label's button while no row carries it, so neither a hover nor a click does anything.
   - Skip approved rows that also carry author or review-requested, since those may still need you.
   - Select the merged rows from the keyboard with * then M.
+  - Open a Gmail search for a label's inbox rows with its Search button, skipping the same labels its select button skips.
 - Show a link box at the top of an open Gmail thread or Google Doc that copies the subject or title in bold plus its link in one click; double-click hides the box for a minute.
 - Open the pull request itself when a GitHub commit-range link (`/pull/<number>/changes/<sha>..<sha>`) points at commits a force-push rewrote away.
 - Open a GitHub pull request's full changes when a commit-range link holds only a merge commit with no file changes, as a review link does when the only push since your last review merged in the base branch.

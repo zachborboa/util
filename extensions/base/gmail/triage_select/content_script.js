@@ -226,6 +226,32 @@ function buildLabelChip(button) {
     return chip;
 }
 
+// Derive the query from the button's labels, so the search finds the same rows a hover picks.
+function searchQuery(button) {
+    const terms = ['in:inbox', `label:${button.label}`];
+    for (const skippedLabel of button.skippedLabels) {
+        terms.push(`-label:${skippedLabel}`);
+    }
+    return terms.join(' ');
+}
+
+function buildSearchChip(button) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = button.color;
+    chip.append(swatch, `Search ${button.text}`);
+    const query = searchQuery(button);
+    chip.title = query;
+
+    // Write Gmail's own search route, which spells each space as "+".
+    chip.addEventListener('click', () => {
+        location.hash = `#search/${encodeURIComponent(query).replaceAll('%20', '+')}`;
+    });
+    return chip;
+}
+
 // Build the chips once and only update their counts, so a refresh never swaps out the chip under the mouse mid-click.
 function buildBar() {
     const bar = document.createElement('div');
@@ -233,6 +259,9 @@ function buildBar() {
     bar.append(buildClearChip());
     for (const button of LABEL_BUTTONS) {
         bar.append(buildLabelChip(button));
+    }
+    for (const button of LABEL_BUTTONS) {
+        bar.append(buildSearchChip(button));
     }
     const hint = document.createElement('span');
     hint.className = 'hint';
