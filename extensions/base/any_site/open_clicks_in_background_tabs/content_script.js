@@ -6,7 +6,10 @@ function openClicksInBackgroundTabs(linkSelector, iconTargetSelector = '') {
     // Paint the icon as a mask over the link's own color, so it matches the text in light and dark themes.
     const iconUrl =
         'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z%27/%3E%3C/svg%3E")';
-    const iconHostSelector = iconTargetSelector === '' ? linkSelector : `${linkSelector} ${iconTargetSelector}`;
+
+    // Wrap each selector in :is() to keep a selector list whole: bare, the trailing ::after binds only its last member and paints the icon over the others.
+    const iconHostSelector =
+        iconTargetSelector === '' ? `:is(${linkSelector})` : `:is(${linkSelector}) :is(${iconTargetSelector})`;
     const hintStyle = document.createElement('style');
     hintStyle.textContent = `${linkSelector} { cursor: alias; }
 ${iconHostSelector}::after { content: ''; display: inline-block; width: 0.75em; height: 0.75em; margin-left: 0.3em; vertical-align: baseline; background-color: currentColor; mask: ${iconUrl} center / contain no-repeat; opacity: 0.7; }`;
