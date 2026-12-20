@@ -40,7 +40,7 @@
         "google/copy_link/style_gmail.css"
       ],
       "js": [
-        "google/copy_link/content_script.js",
+        "any_site/copy_link/content_script.js",
         "google/copy_link/content_script_gmail.js"
       ],
       "matches": [
@@ -50,7 +50,7 @@
     },
     {
       "js": [
-        "google/copy_link/content_script.js",
+        "any_site/copy_link/content_script.js",
         "google/copy_link/content_script_docs.js"
       ],
       "matches": [
