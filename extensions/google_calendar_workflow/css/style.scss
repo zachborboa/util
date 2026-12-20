@@ -15,7 +15,9 @@
     left: 0 !important;
 
     // Increase width of the calendar event popup and shadow.
-    min-width: 500px;
+    // Force past Google's own min-width and max-width, which otherwise win.
+    max-width: none !important;
+    min-width: 500px !important;
 
     // Make list of events in the popup fill the available vertical space.
     div[role="presentation"]:nth-of-type(2) {
