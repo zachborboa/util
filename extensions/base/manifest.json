@@ -69,6 +69,15 @@
     },
     {
       "js": [
+        "any_site/copy_link/content_script.js",
+        "github/pull_copy_link/content_script.js"
+      ],
+      "matches": [
+        "https://github.com/*/*/pull/*"
+      ]
+    },
+    {
+      "js": [
         "github/pull_lgtm/content_script.js"
       ],
       "matches": [
