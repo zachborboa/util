@@ -2,13 +2,9 @@
 
 const DEBUG = true;
 
-const TEST_ENV = 'TEST';
 const PROD_ENV = 'PROD';
 
 class GoogleCalendarWorkflow {
-    // Maximum number of events to keep in a cell.
-    #DEFAULT_MAX_EVENTS_PER_CELL = 14;
-
     editEventTimeout = -1;
 
     // List of recent characters pressed.
@@ -104,17 +100,10 @@ class GoogleCalendarWorkflow {
         this.env = options.env;
 
         this.debug = options.debug ? true : false;
-        this.options.maxEventsPerCell = this.options.maxEventsPerCell || this.#DEFAULT_MAX_EVENTS_PER_CELL;
 
         this.buttonClickedData = {};
         this.findEventBubbleInterval;
         this.handleMouseMoveInterval;
-
-        this.moveToDateRadioManual;
-        this.moveToDateRadioSeven;
-        this.moveToDateRadioFourteen;
-        this.moveToDateInput;
-        this.addMoveToDateField();
 
         this.addCustomViewSwitcher();
 
@@ -122,153 +111,8 @@ class GoogleCalendarWorkflow {
         this.keepCurrentSelectorsUpdated();
 
         if (this.env === PROD_ENV) {
-            // Listen for shortcuts at once; they need only the controls added above, not the calendar grid.
             this.addEventListeners();
-            setTimeout(() => {
-                this.updateMoveToDate();
-                this.restoreUserSettings();
-            }, 5000);
         }
-    }
-
-    findCellsInRow(row) {
-        this.debug && console.info('findCellsInRow');
-        // this.debug && console.log('row:', row);
-        var rowCells;
-        if (this.env === PROD_ENV) {
-            rowCells = row.querySelectorAll('[role="gridcell"]');
-        } else if (this.env === TEST_ENV) {
-            rowCells = row;
-        }
-        // this.debug && console.log('rowCells:', rowCells);
-        return rowCells;
-    }
-
-    countEventsInCell(cell) {
-        // this.debug && console.info('countEventsInCell');
-        // this.debug && console.log('cell:', cell);
-        var cellEventsFound;
-        if (this.env === PROD_ENV) {
-            var cellEvents = cell.querySelectorAll('[data-eventid]');
-            cellEventsFound = cellEvents.length;
-            var moreCellEvents = cell.querySelector('[data-opens-day-overview]');
-            if (moreCellEvents) {
-                cellEventsFound += parseInt(moreCellEvents.innerText.match(/(\d+) more/)[1]);
-            }
-        } else if (this.env === TEST_ENV) {
-            var cellEvents = cell;
-            cellEventsFound = cellEvents.length;
-        }
-        // this.debug && console.log('cellEventsFound:', cellEventsFound);
-        return cellEventsFound;
-    }
-
-    getCellDate(cell) {
-        this.debug && console.group('getCellDate');
-        // this.debug && console.log('cell:', cell);
-        var cellDate;
-        if (this.env === PROD_ENV) {
-            // "7 events, Thursday, October 17".
-            var cellDescription = cell.querySelector('h2').innerText;
-
-            // "October 17".
-            var monthDate = cellDescription.match(/ events?, .*day, (.*?)$/)[1];
-            this.debug && console.log('monthDate:', monthDate);
-
-            // "Oct 17".
-            monthDate = monthDate.substr(0, 3) + ' ' + monthDate.split(' ')[1];
-            this.debug && console.log('monthDate:', monthDate);
-
-            // "Oct 17, 2019".
-            var monthDateYear = monthDate + ', ' + this.getCalendarYear(monthDate.split(' ')[0]);
-            this.debug && console.log('monthDateYear:', monthDateYear);
-
-            cellDate = monthDateYear;
-        } else if (this.env === TEST_ENV) {
-            var rowIndex = cell[0];
-            var cellIndex = cell[1];
-            cellDate = this.options.cellDates[rowIndex][cellIndex];
-        }
-        this.debug && console.log('cellDate:', cellDate);
-        this.debug && console.groupEnd();
-        return cellDate;
-    }
-
-    findTopCell(calendarGridRows) {
-        // Find first top-right most cell in current view containing a non-full number of events.
-        this.debug && console.group('findTopCell');
-        // this.debug && console.log('calendarGridRows:', calendarGridRows);
-        var topCell;
-
-        // Check top to bottom.
-        outer_loop: for (var rowIndex = 0; rowIndex < calendarGridRows.length; rowIndex++) {
-            this.debug && console.group('rowIndex:', rowIndex);
-
-            var row = calendarGridRows[rowIndex];
-            // this.debug && console.log('row:', row);
-
-            var rowCells = this.findCellsInRow(row);
-            // Check right to left.
-            for (var cellIndex = rowCells.length - 1; cellIndex >= 0; cellIndex--) {
-                // this.debug && console.log('cellIndex:', cellIndex);
-                var cell = rowCells[cellIndex];
-                // this.debug && console.log('cell:', cell);
-
-                var cellEventsFound = this.countEventsInCell(cell);
-
-                if (this.env === PROD_ENV) {
-                    cell = cell;
-                } else if (this.env === TEST_ENV) {
-                    cell = [rowIndex, cellIndex];
-                }
-
-                if (cellEventsFound < this.options.maxEventsPerCell) {
-                    topCell = cell;
-                    this.debug && console.groupEnd();
-                    break outer_loop;
-                }
-            }
-
-            this.debug && console.groupEnd();
-        }
-
-        this.debug && console.log('topCell:', topCell);
-        this.debug && console.groupEnd();
-        return topCell;
-    }
-
-    getTopCellDate(calendarGridRows) {
-        this.debug && console.info('getTopCellDate');
-        var topCellDate;
-
-        // Use date from input when in manual mode.
-        if (this.moveToDateForm && this.moveToDateForm['max-events-per-cell'].value === 'manual') {
-            this.debug && console.log('max events per cell is manual so using current move to date');
-            topCellDate = this.getCurrentMoveToDate();
-        } else {
-            // Use the top cell's date only when a top cell is found.
-            var topCell = this.findTopCell(calendarGridRows);
-            if (topCell !== undefined) {
-                topCellDate = this.getCellDate(topCell);
-            }
-        }
-
-        this.debug && console.log('topCellDate: "%s"', topCellDate);
-        return topCellDate;
-    }
-
-    getEventDateFormattedDate(dateString) {
-        this.debug && console.info('getEventDateFormattedDate');
-        this.debug && console.log('dateString:', dateString);
-
-        // This function previously formatted a date from "2021-02-01" to
-        // "Feb 1, 2021". This is no longer needed as the input field accepts
-        // dates like "2021-02-01" and formats the date into something like
-        // "Feb 1, 2021" when the input field loses focus.
-        var eventDateFormatted = dateString;
-        this.debug && console.log('eventDateFormatted:', eventDateFormatted);
-
-        return eventDateFormatted;
     }
 
     getNewEventTitle(originalCalendarEventTitle, action, eventTitlePrefix, eventCompleted, eventDate, date) {
@@ -677,70 +521,6 @@ class GoogleCalendarWorkflow {
         });
     }
 
-    getDiffInDays(endDate) {
-        var diffInMs = new Date(endDate) - new Date();
-        var diffInDays = Math.abs(diffInMs / (1000 * 60 * 60 * 24));
-        return diffInDays;
-    }
-
-    getCalendarYear(monthName) {
-        this.debug && console.group('getCalendarYear');
-        this.debug && console.log('monthName:', monthName);
-
-        var pathname = window.location.toString();
-        this.debug && console.log('pathname:', pathname);
-
-        // Fetch calendar year from url. Don't use "(new Date()).getFullYear()"
-        // as it leads to incorrect years.
-        // (e.g. 2019 in urls
-        // "https://calendar.google.com/calendar/r/customweek/2019/12/9" and
-        // "https://calendar.google.com/calendar/u/0/r/customweek/2019/8/19"
-        // ).
-        var matchResult = pathname.match(/\/(\d\d\d\d)\//);
-        var calendarYear;
-        if (matchResult === null) {
-            // Attempt to fetch calendar year from current page.
-            var currentMonthAndYearNode = document.querySelector('.rSoRzd');
-            if (currentMonthAndYearNode && currentMonthAndYearNode.innerText.match(/ (\d\d\d\d)$/)) {
-                calendarYear = currentMonthAndYearNode.innerText.match(/ (\d\d\d\d)$/)[1];
-            }
-        } else {
-            calendarYear = matchResult[1];
-        }
-        this.debug && console.log('calendarYear:', calendarYear);
-
-        // Sanity check year. Shouldn't be too far away.
-        var diffInDays = this.getDiffInDays(monthName + ' 1,' + calendarYear);
-        this.debug && console.log('diffInDays:', diffInDays);
-
-        if (diffInDays > 100) {
-            calendarYear -= 1;
-            this.debug && console.log('calendarYear:', calendarYear);
-        }
-
-        if (calendarYear) {
-            this.debug && console.log('calendarYear:', calendarYear);
-        } else {
-            this.debug && console.warn('calendar year not found');
-        }
-
-        this.debug && console.groupEnd();
-        return calendarYear;
-    }
-
-    setOption(option, value) {
-        this.options[option] = value;
-    }
-
-    getInputDateFormattedDate(date) {
-        var inputDate = new Date(date);
-        if (inputDate.toString() === 'Invalid Date') {
-            this.debug && console.warn('invalid date: "%s"', date);
-            return '';
-        }
-        return inputDate.toISOString().slice(0, 10);
-    }
-
     insertAfter(newNode, referenceNode) {
         referenceNode.parentNode.insertBefore(newNode, referenceNode.nextSibling);
     }
@@ -1003,32 +783,6 @@ class GoogleCalendarWorkflow {
         deleteEventButton.click();
     }
 
-    getCurrentMoveToDate() {
-        this.debug && console.info('getCurrentMoveToDate');
-        return this.moveToDateInput.value;
-    }
-
-    moveEventToMoveToDate(moveToDate) {
-        this.debug && console.group('moveEventToMoveToDate');
-        this.debug && console.log('moveToDate:', moveToDate);
-
-        var eventDateInputFormattedDate = this.getEventDateFormattedDate(moveToDate);
-
-        return new Promise((resolve, reject) => {
-            this.waitUntilOnEventEditPage().then(([startDateInput, endDateInput, eventTitleInput]) => {
-                Promise.resolve()
-                    .then(() => setInputValue(startDateInput, eventDateInputFormattedDate))
-                    .then(() => setInputValue(endDateInput, eventDateInputFormattedDate))
-                    .then(() => eventTitleInput.focus())
-                    .then(() => {
-                        this.debug && console.info('moveEventToMoveToDate all done');
-                        this.debug && console.groupEnd();
-                        resolve();
-                    });
-            });
-        });
-    }
-
     handleKeyEvent(event) {
         // this.debug && console.info('handleKeyEvent');
         var character = event.key;
@@ -1095,23 +849,6 @@ class GoogleCalendarWorkflow {
             this.pendingDuplicate = null;
             pendingDuplicate.then(() => this.changeEditPageEventDay('increase'));
 
-            // Move event.
-        } else if (eventBubble && character === 'm') {
-            this.debug && console.log('move event');
-            this.clickEventBubbleEditButton()
-                .then(() => this.waitUntilOnEventEditPage())
-                .then(() => {
-                    var currentMoveToDate = this.getCurrentMoveToDate();
-                    if (currentMoveToDate === '') {
-                        this.debug && console.warn('move to date empty');
-                        alert('Error: Move to date empty');
-                        return;
-                    }
-                    this.debug && console.log('moving event to', currentMoveToDate);
-
-                    this.moveEventToMoveToDate(currentMoveToDate).then(() => this.eventPageClickSaveButton());
-                });
-
             // Set calendar event prefix.
         } else if (eventBubble && this.recentCharacterKeysPressedBuffer.length) {
             this.debug && console.log('set calendar event prefix');
@@ -1143,13 +880,6 @@ class GoogleCalendarWorkflow {
         } else if (eventBubble && character in this.LABEL_AND_CHAR_TO_ACTION) {
             event.preventDefault();
             this.doCharacterAction(character);
-
-            // Update move-to date.
-        } else if (character === 'j' || character === 'k') {
-            this.debug && console.log('update move-to date');
-            setTimeout(() => {
-                this.updateMoveToDate();
-            }, 3000);
 
             // Decrease selected event day.
         } else if (character === 'ArrowLeft' && this.getEventBubble()) {
@@ -1261,16 +991,6 @@ class GoogleCalendarWorkflow {
                 );
         }
 
-        // Warn when move-to-date isn't set when marking event completed.
-        // Previously, a move-to-date was required. Now, an event can be marked
-        // completed without moving it.
-        if (action === 'mark-completed') {
-            var currentMoveToDate = this.getCurrentMoveToDate();
-            if (currentMoveToDate === '') {
-                this.debug && console.warn('move to date empty');
-            }
-        }
-
         this.clickEventBubbleEditButton()
             .then(() => this.waitUntilOnEventEditPage())
             .then(([startDateInput, endDateInput, eventTitleInput]) => {
@@ -1302,58 +1022,16 @@ class GoogleCalendarWorkflow {
                 // Update calendar event.
                 Promise.resolve()
                     .then(() => setInputValue(eventTitleInput, newCalendarEventTitle))
+                    .then(() => this.eventPageClickSaveButton())
+                    .then(() =>
+                        this.waitUntilOnCustomWeekPage(
+                            autoClickEditRecurringEventDialogOptionThisEvent,
+                            autoClickAreYouSureChangesOnlyReflectedOnOwnCalendarOptionOk,
+                        ),
+                    )
                     .then(() => {
-                        // Move event to the current move-to date if marked completed.
-                        if (eventCompleted) {
-                            var currentMoveToDate = this.getCurrentMoveToDate();
-                            if (currentMoveToDate === '') {
-                                this.debug && console.warn('move to date empty so event will not be moved');
-
-                                this.eventPageClickSaveButton()
-                                    .then(() =>
-                                        this.waitUntilOnCustomWeekPage(
-                                            autoClickEditRecurringEventDialogOptionThisEvent,
-                                            autoClickAreYouSureChangesOnlyReflectedOnOwnCalendarOptionOk,
-                                        ),
-                                    )
-                                    .then(() => {
-                                        this.debug &&
-                                            console.log(
-                                                'updateCalendarEventTitle done (event completed without moving)',
-                                            );
-                                        this.debug && console.groupEnd();
-                                    });
-                            } else {
-                                this.debug && console.log('moving event to', currentMoveToDate);
-
-                                this.moveEventToMoveToDate(currentMoveToDate)
-                                    .then(() => this.eventPageClickSaveButton())
-                                    .then(() =>
-                                        this.waitUntilOnCustomWeekPage(
-                                            autoClickEditRecurringEventDialogOptionThisEvent,
-                                            autoClickAreYouSureChangesOnlyReflectedOnOwnCalendarOptionOk,
-                                        ),
-                                    )
-                                    .then(() => {
-                                        this.debug &&
-                                            console.log('updateCalendarEventTitle done (event completed with moving)');
-                                        this.debug && console.groupEnd();
-                                    });
-                            }
-                        } else {
-                            Promise.resolve()
-                                .then(() => this.eventPageClickSaveButton())
-                                .then(() =>
-                                    this.waitUntilOnCustomWeekPage(
-                                        autoClickEditRecurringEventDialogOptionThisEvent,
-                                        autoClickAreYouSureChangesOnlyReflectedOnOwnCalendarOptionOk,
-                                    ),
-                                )
-                                .then(() => {
-                                    this.debug && console.log('updateCalendarEventTitle done (event not completed)');
-                                    this.debug && console.groupEnd();
-                                });
-                        }
+                        this.debug && console.log('updateCalendarEventTitle done');
+                        this.debug && console.groupEnd();
                     });
             });
     }
@@ -1404,237 +1082,7 @@ class GoogleCalendarWorkflow {
                 this.handleMouseMove(event);
             });
             */
-
-            this.moveToDateRadioManual.addEventListener('change', (event) => {
-                this.debug && console.log('moveToDateRadioManual changed');
-
-                // Update move to date when empty.
-                var currentMoveToDate = this.getCurrentMoveToDate();
-                if (currentMoveToDate === '') {
-                    this.updateMoveToDate();
-                }
-
-                this.updateMaxEventsPerCell(event.target.value);
-                this.moveToDateInput.disabled = false;
-                this.saveUserSettings();
-            });
-
-            this.moveToDateRadioSeven.addEventListener('change', (event) => {
-                this.debug && console.log('moveToDateRadioSeven changed');
-                this.updateMaxEventsPerCell(event.target.value);
-                this.moveToDateInput.disabled = true;
-                this.saveUserSettings();
-            });
-
-            this.moveToDateRadioFourteen.addEventListener('change', (event) => {
-                this.debug && console.log('moveToDateRadioFourteen changed');
-                this.updateMaxEventsPerCell(event.target.value);
-                this.moveToDateInput.disabled = true;
-                this.saveUserSettings();
-            });
-
-            this.moveToDateInput.addEventListener('change', (event) => {
-                this.debug && console.log('moveToDateInput changed');
-                this.saveUserSettings();
-            });
         }
-    }
-
-    updateMoveToDate(attempt) {
-        this.debug && console.group('updateMoveToDate');
-
-        if (this.env !== PROD_ENV) {
-            return;
-        }
-
-        attempt = attempt || 0;
-        attempt += 1;
-        this.debug && console.log('attempt', attempt);
-
-        if (attempt >= 5) {
-            this.debug && console.log('too many attempts');
-            this.debug && console.groupEnd();
-            return;
-        }
-
-        // Find oldest date with a non-full number of events on the calendar day.
-
-        var calendarGridRows = document.querySelectorAll('[data-view-heading] [role="presentation"] [role="row"]');
-        this.debug && console.log('calendarGridRows found:', calendarGridRows.length);
-        if (!calendarGridRows.length) {
-            setTimeout(() => {
-                this.updateMoveToDate(attempt);
-            }, 2000);
-            this.debug && console.groupEnd();
-            return;
-        }
-
-        // Update move to date input value only when a top cell date is found.
-        var topCellDate = this.getTopCellDate(calendarGridRows);
-        if (topCellDate !== undefined) {
-            this.moveToDateInput.value = this.getInputDateFormattedDate(topCellDate);
-            this.debug && console.log('moveToDateInput value is now: "%s"', this.moveToDateInput.value);
-        }
-
-        this.debug && console.groupEnd();
-    }
-
-    updateMaxEventsPerCell(maxEventsPerCell) {
-        this.debug && console.group('updateMaxEventsPerCell');
-        this.debug && console.log('maxEventsPerCell:', maxEventsPerCell);
-        this.setOption('maxEventsPerCell', maxEventsPerCell);
-        this.updateMoveToDate();
-        this.debug && console.groupEnd();
-    }
-
-    getUserSettings() {
-        this.debug && console.group('getUserSettings');
-
-        if (this.env !== PROD_ENV) {
-            return;
-        }
-
-        var userSettings = localStorage.getItem('settings');
-        var parsedUserSettings = {};
-        if (userSettings !== null) {
-            parsedUserSettings = JSON.parse(userSettings);
-            this.debug && console.log('existing user settings found:', parsedUserSettings);
-        } else {
-            this.debug && console.log('existing user settings not found');
-
-            // Set default settings.
-            parsedUserSettings = {
-                'manual': true,
-                'seven': false,
-                'fourteen': false,
-            };
-            this.debug && console.log('using default user settings');
-        }
-
-        this.debug && console.groupEnd();
-
-        return parsedUserSettings;
-    }
-
-    saveUserSettings() {
-        this.debug && console.group('saveUserSettings');
-
-        var settings = this.getUserSettings();
-        settings['manual'] = this.moveToDateRadioManual.checked;
-        settings['seven'] = this.moveToDateRadioSeven.checked;
-        settings['fourteen'] = this.moveToDateRadioFourteen.checked;
-
-        if (this.moveToDateInput.value !== '') {
-            this.debug && console.log('settings moveToDate:', settings['moveToDate']);
-            settings['moveToDate'] = this.moveToDateInput.value;
-            this.debug && console.log('settings moveToDate is now:', settings['moveToDate']);
-        }
-
-        this.debug && console.log('saving settings:', settings);
-        localStorage.setItem('settings', JSON.stringify(settings));
-
-        if (this.moveToDateInput.value === '' && settings['moveToDate'] === '') {
-            alert('move to date value empty when saving');
-        }
-
-        this.debug && console.log('settings saved:', this.getUserSettings());
-        this.debug && console.groupEnd();
-    }
-
-    restoreUserSettings() {
-        this.debug && console.group('restoreUserSettings');
-
-        if (this.env !== PROD_ENV) {
-            return;
-        }
-
-        var parsedUserSettings = this.getUserSettings();
-        if (parsedUserSettings !== null) {
-            if (parsedUserSettings['manual']) {
-                this.moveToDateForm['max-events-per-cell'].value = 'manual';
-                this.moveToDateInput.disabled = false;
-            }
-
-            if (parsedUserSettings['seven']) {
-                this.moveToDateForm['max-events-per-cell'].value = '7';
-                this.moveToDateInput.disabled = true;
-            }
-
-            if (parsedUserSettings['fourteen']) {
-                this.moveToDateForm['max-events-per-cell'].value = '14';
-                this.moveToDateInput.disabled = true;
-            }
-
-            this.moveToDateInput.value = parsedUserSettings['moveToDate'];
-            this.debug && console.log('moveToDateInput value is now: "%s"', this.moveToDateInput.value);
-
-            if (this.moveToDateInput.value === '') {
-                // alert('move to date value empty when restoring settings');
-            } else if (this.moveToDateInput.value === null) {
-                alert('move to date value null when restoring settings');
-            }
-        }
-
-        this.debug && console.groupEnd();
-    }
-
-    addMoveToDateField() {
-        this.debug && console.info('addMoveToDateField');
-
-        if (this.env !== PROD_ENV) {
-            return;
-        }
-
-        var moveToDateForm = document.createElement('form');
-        moveToDateForm.classList.add('_move-to-date-container');
-        moveToDateForm.style.position = 'absolute';
-        moveToDateForm.style.right = '165px';
-        moveToDateForm.style.top = '37px';
-        moveToDateForm.style.zIndex = '1000';
-        this.moveToDateForm = moveToDateForm;
-
-        var moveToDateRadioManual = document.createElement('input');
-        moveToDateRadioManual.name = 'max-events-per-cell';
-        moveToDateRadioManual.type = 'radio';
-        moveToDateRadioManual.value = 'manual';
-        var moveToDateRadioManualLabel = document.createElement('label');
-        moveToDateRadioManualLabel.appendChild(moveToDateRadioManual);
-        moveToDateRadioManualLabel.appendChild(document.createTextNode('Manual'));
-        moveToDateForm.appendChild(moveToDateRadioManualLabel);
-        this.moveToDateRadioManual = moveToDateRadioManual;
-
-        var moveToDateRadioSeven = document.createElement('input');
-        moveToDateRadioSeven.name = 'max-events-per-cell';
-        moveToDateRadioSeven.type = 'radio';
-        moveToDateRadioSeven.value = '7';
-        var moveToDateRadioSevenLabel = document.createElement('label');
-        moveToDateRadioSevenLabel.appendChild(moveToDateRadioSeven);
-        moveToDateRadioSevenLabel.appendChild(document.createTextNode('7 Events'));
-        moveToDateForm.appendChild(moveToDateRadioSevenLabel);
-        this.moveToDateRadioSeven = moveToDateRadioSeven;
-
-        var moveToDateRadioFourteen = document.createElement('input');
-        moveToDateRadioFourteen.checked = 'checked';
-        moveToDateRadioFourteen.name = 'max-events-per-cell';
-        moveToDateRadioFourteen.type = 'radio';
-        moveToDateRadioFourteen.value = '14';
-        var moveToDateRadioFourteenLabel = document.createElement('label');
-        moveToDateRadioFourteenLabel.appendChild(moveToDateRadioFourteen);
-        moveToDateRadioFourteenLabel.appendChild(document.createTextNode('14 Events'));
-        moveToDateForm.appendChild(moveToDateRadioFourteenLabel);
-        this.moveToDateRadioFourteen = moveToDateRadioFourteen;
-
-        var moveToDateInput = document.createElement('input');
-        moveToDateInput.classList.add('_move-to-date-input');
-        moveToDateInput.disabled = true;
-        moveToDateInput.placeholder = 'Move-to Date';
-        moveToDateInput.style.textAlign = 'center';
-        moveToDateInput.type = 'date';
-        moveToDateForm.appendChild(moveToDateInput);
-        this.moveToDateInput = moveToDateInput;
-
-        document.body.appendChild(moveToDateForm);
-        this.debug && console.log('moveToDateForm:', moveToDateForm);
     }
 
     keepCurrentSelectorsUpdated() {

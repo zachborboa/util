@@ -17,15 +17,8 @@ With an event's popup open:
 | `c` then `l` | Duplicate the event onto the next day (press within a second, or tap `l` while holding `c`) |
 | `d` | Mark completed with `✓` (done) |
 | Left | Move the event one day earlier |
-| `m` | Move the event to the move-to date |
 | `n` | Mark completed with `✗` (nope) |
 | `o` | Mark completed with `▣` (ok) |
 | Right | Move the event one day later |
 
-Marking an event completed appends today's date and the event's date to its title, then moves it to the move-to date when one is set.
-
-Anywhere on the page:
-
-| Key | Action |
-|---|---|
-| `j`, `k` | Refresh the move-to date after paging the calendar |
+Marking an event completed appends today's date and the event's date to its title.
