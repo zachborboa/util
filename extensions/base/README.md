@@ -17,7 +17,9 @@ Always-on base extension.
   - Skip approved rows that also carry author or review-requested, since those may still need you.
   - Color each row's left edge by the label button that would pick it and count the rows left (select experiment).
   - Select the merged rows from the keyboard with * then M (select experiment).
-- Show a link box at the top of an open Gmail thread or Google Doc that copies the subject or title in bold plus its link in one click; double-click hides the box for a minute.
+- Show a link box that copies a page's subject or title in bold plus its link in one click; double-click hides the box for a minute.
+  - Show it at the top of an open Gmail thread, copying the subject.
+  - Show it at the top of an open Google Doc, copying the title.
 - Open the pull request itself when a GitHub commit-range link (`/pull/<number>/changes/<sha>..<sha>`) points at commits a force-push rewrote away.
 - Open a GitHub pull request's full changes when a commit-range link holds only a merge commit with no file changes, as a review link does when the only push since your last review merged in the base branch.
 - Add an LGTM button beside Submit review on a GitHub pull request's changes page that approves with an `LGTM` comment in one click.
