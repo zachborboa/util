@@ -5,7 +5,7 @@
 }
 .row > div {
   margin-bottom: 1.5em;
-  margin-top: .5em;
+  margin-top: 0.5em;
 }
 .row > div:last-child {
   margin-bottom: 9em;

@@ -18,15 +18,15 @@ table td {
   border-collapse: collapse;
 }
 
+.comment:hover {
+  border-color: #999;
+}
 .comment {
   border: 3px solid transparent;
   border-radius: 2px;
   border-left-color: #999;
   margin-left: -16px;
   padding: 9px 9px 12px;
-}
-.comment:hover {
-  border-color: #999;
 }
 
 img[width="40"] {
@@ -79,17 +79,20 @@ img[width="400"] {
   position: fixed;
   right: 1em;
 }
-._hn-nav ._hn-arrow-wrapper {
-  display: table-row;
-}
 ._hn-nav ._hn-arrow-wrapper:nth-child(1) {
   position: relative;
   top: 2px;
+}
+._hn-nav ._hn-arrow-wrapper {
+  display: table-row;
 }
 ._hn-nav ._hn-arrow-wrapper ._hn-arrow {
   display: table-cell;
   text-align: center;
   vertical-align: middle;
+}
+._hn-nav ._hn-arrow-wrapper ._hn-arrow button:hover {
+  background-color: rgba(0, 0, 0, 0.1);
 }
 ._hn-nav ._hn-arrow-wrapper ._hn-arrow button {
   background-color: transparent;
@@ -99,9 +102,6 @@ img[width="400"] {
   font-size: 300%;
   height: 100px;
   width: 100px;
-}
-._hn-nav ._hn-arrow-wrapper ._hn-arrow button:hover {
-  background-color: rgba(0, 0, 0, 0.1);
 }
 ._hn-nav ._hn-arrow-wrapper ._hn-page-up button {
   border-right-color: rgba(0, 0, 0, 0.2);
