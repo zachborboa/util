@@ -131,72 +131,8 @@ function waitUntilElementVisible(selector, baseElement) {
     });
 }
 
-function waitUntilEventHasMovedFromCell(sourceEvent, cell) {
-    DEBUG && console.group('waitUntilEventHasMovedFromCell');
-    DEBUG && console.log('sourceEvent:', sourceEvent);
-    DEBUG && console.log('cell:', cell);
-    return new Promise((resolve, reject) => {
-        var check = () => {
-            DEBUG && console.log('cell:', cell);
-            if (document.body.contains(cell)) {
-                DEBUG && console.log('cell still found in body');
-            } else {
-                DEBUG && console.log('cell disappeared');
-            }
-
-            DEBUG && console.log('sourceEvent:', sourceEvent);
-            if (document.body.contains(sourceEvent)) {
-                DEBUG && console.log('sourceEvent still found in body');
-            } else {
-                DEBUG && console.log('sourceEvent disappeared');
-            }
-
-            if (!document.body.contains(sourceEvent)) {
-                DEBUG && console.log('event has disappeared from document.body');
-                DEBUG && console.groupEnd();
-                resolve();
-            } else if (!cell.contains(sourceEvent)) {
-                DEBUG && console.log('event has moved from cell');
-                DEBUG && console.groupEnd();
-                resolve();
-            } else {
-                DEBUG && console.log('cell still contains event');
-                setTimeout(check, TIMEOUT_MS);
-            }
-        };
-        setTimeout(check, TIMEOUT_MS);
-    });
-}
-
 function isVisible(el) {
     return el && el.offsetParent !== null;
-}
-
-function doThingUntilTrue(thingToDoUntilTrue, maxTimeToWaitSeconds) {
-    DEBUG && console.group('doThingUntilTrue');
-    DEBUG && console.log('maxTimeToWaitSeconds:', maxTimeToWaitSeconds);
-
-    const startTime = Date.now();
-    return new Promise((resolve, reject) => {
-        var thingToDoInterval = setInterval(() => {
-            if (thingToDoUntilTrue()) {
-                DEBUG && console.log('thingToDoUntilTrue() success!');
-                clearInterval(thingToDoInterval);
-                resolve();
-                DEBUG && console.groupEnd();
-            } else {
-                DEBUG && console.log('thingToDoUntilTrue() not successful');
-
-                var secondsElapsed = (Date.now() - startTime) / 1000;
-                if (secondsElapsed > maxTimeToWaitSeconds) {
-                    DEBUG && console.log('thingToDoUntilTrue() fail after seconds:', secondsElapsed);
-                    clearInterval(thingToDoInterval);
-                    reject();
-                    DEBUG && console.groupEnd();
-                }
-            }
-        }, 1000);
-    });
 }
 
 function waitMilliseconds(milliseconds) {

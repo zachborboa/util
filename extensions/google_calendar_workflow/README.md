@@ -28,6 +28,4 @@ Anywhere on the page:
 
 | Key | Action |
 |---|---|
-| Escape | Cancel a clean-up in progress |
-| `f` | Clean up events on the custom week view |
 | `j`, `k` | Refresh the move-to date after paging the calendar |

@@ -5,43 +5,6 @@ const DEBUG = true;
 const TEST_ENV = 'TEST';
 const PROD_ENV = 'PROD';
 
-class Spinner {
-    constructor(options) {
-        this.options = options;
-        this.env = options.env;
-
-        this.spinnerNode = this.createSpinnerNode();
-        this.hide();
-    }
-
-    createSpinnerNode() {
-        // Fix "ReferenceError: document is not defined" when testing.
-        if (typeof document === 'undefined') {
-            global.document = {};
-            global.document.createElement = () => {
-                return {
-                    style: {},
-                    classList: {
-                        add: function () {},
-                    },
-                };
-            };
-        }
-
-        var spinnerNode = document.createElement('div');
-        spinnerNode.classList.add('_gcw-spinner');
-        return spinnerNode;
-    }
-
-    hide() {
-        this.spinnerNode.style.opacity = '0';
-    }
-
-    show() {
-        this.spinnerNode.style.opacity = '1';
-    }
-}
-
 class GoogleCalendarWorkflow {
     // Maximum number of events to keep in a cell.
     #DEFAULT_MAX_EVENTS_PER_CELL = 14;
@@ -155,13 +118,8 @@ class GoogleCalendarWorkflow {
 
         this.addCustomViewSwitcher();
 
-        this.spinner = this.addSpinner();
-
         this.currentDateNode;
         this.keepCurrentSelectorsUpdated();
-
-        this.cleaningUpEvents = false;
-        this.cleaningUpEventsCanceled = false;
 
         if (this.env === PROD_ENV) {
             // Listen for shortcuts at once; they need only the controls added above, not the calendar grid.
@@ -468,91 +426,6 @@ class GoogleCalendarWorkflow {
         this.debug && console.log('cell:', cell);
     }
 
-    findCellByDateStringEnding(calendarGridRows, dateStringEnding) {
-        this.debug && console.group('findCellByDateStringEnding');
-        this.debug && console.log('dateStringEnding:', dateStringEnding);
-        this.debug && console.log('calendarGridRows.length:', calendarGridRows.length);
-
-        var cellFound;
-        outer_loop: for (var rowIndex = 0; rowIndex < calendarGridRows.length; rowIndex++) {
-            this.debug && console.group('rowIndex:', rowIndex);
-
-            var row = calendarGridRows[rowIndex];
-            var rowCells = this.findCellsInRow(row);
-            // Check right to left.
-            for (var cellIndex = rowCells.length - 1; cellIndex >= 0; cellIndex--) {
-                var cell = rowCells[cellIndex];
-                this.debug && console.log('cell:', cell, 'cellIndex:', cellIndex);
-
-                var cellDayNode = cell.querySelector('h2');
-                if (cellDayNode.innerText.endsWith(dateStringEnding)) {
-                    this.debug && console.log('found');
-                    this.debug && console.groupEnd();
-                    cellFound = cell;
-                    break outer_loop;
-                }
-            }
-
-            this.debug && console.groupEnd();
-        }
-
-        this.debug && console.log('cellFound:', cellFound);
-        this.debug && console.groupEnd();
-        return cellFound;
-    }
-
-    findCellWithMinEvents(calendarGridRows, minMoveToDateFindString, maxMoveToDateFindString) {
-        this.debug && console.group('findCellWithMinEvents');
-
-        var cellFound;
-        var minEvents = null;
-        var minMoveToDayFound = false;
-        var maxMoveToDayFound = false;
-
-        outer_loop: for (var rowIndex = 0; rowIndex < calendarGridRows.length; rowIndex++) {
-            this.debug && console.group('rowIndex:', rowIndex);
-
-            var row = calendarGridRows[rowIndex];
-            var rowCells = this.findCellsInRow(row);
-            // Check right to left.
-            for (var cellIndex = rowCells.length - 1; cellIndex >= 0; cellIndex--) {
-                var cell = rowCells[cellIndex];
-
-                // Figure out which day or days have the fewest number of
-                // events.
-                var cellEventsFound = this.countEventsInCell(cell);
-
-                this.debug && console.log('cell', cellIndex, cellEventsFound, cell);
-                if ((minEvents === null || cellEventsFound < minEvents) && !(minMoveToDayFound && maxMoveToDayFound)) {
-                    this.debug && console.log('updating cellFound');
-                    minEvents = cellEventsFound;
-                    cellFound = cell;
-                    this.debug && console.log('cellFound:', cellFound);
-                }
-
-                var cellDayNode = cell.querySelector('h2');
-                if (!minMoveToDayFound && cellDayNode.innerText.endsWith(minMoveToDateFindString)) {
-                    this.debug && console.log('minMoveToDayFound');
-                    minMoveToDayFound = true;
-                } else if (!maxMoveToDayFound && cellDayNode.innerText.endsWith(maxMoveToDateFindString)) {
-                    this.debug && console.log('maxMoveToDayFound');
-                    maxMoveToDayFound = true;
-                }
-
-                if (minMoveToDayFound && maxMoveToDayFound) {
-                    this.debug && console.log('minMoveToDayFound && maxMoveToDayFound');
-                    this.debug && console.groupEnd();
-                    break outer_loop;
-                }
-            }
-
-            this.debug && console.groupEnd();
-        }
-
-        this.debug && console.groupEnd();
-        return cellFound;
-    }
-
     isOnCustomWeekPage() {
         return (
             (window.location.pathname.endsWith('/customweek') ||
@@ -801,197 +674,6 @@ class GoogleCalendarWorkflow {
                     this.debug && console.log('waitUntilOnCustomWeekPage.else');
                 }
             }, 200);
-        });
-    }
-
-    updateSourceCell(cell) {
-        this.debug && console.log('updateSourceCell', cell);
-
-        document
-            .querySelectorAll('div[role="gridcell"][style]')
-            .forEach((node) => node.style.backgroundColor === 'lawngreen' && node.removeAttribute('style'));
-
-        if (cell) {
-            cell.style.backgroundColor = 'lawngreen';
-            cell.style.outline = ' 4px solid limegreen';
-        }
-    }
-
-    updateDestinationCell(cell) {
-        this.debug && console.log('updateDestinationCell', cell);
-
-        document
-            .querySelectorAll('div[role="gridcell"][style]')
-            .forEach((node) => node.style.backgroundColor === 'indianred' && node.removeAttribute('style'));
-
-        if (cell) {
-            cell.style.backgroundColor = 'indianred';
-        }
-    }
-
-    waitUntilCalendarGridRows() {
-        this.debug && console.info('waitUntilCalendarGridRows');
-
-        return new Promise((resolve, reject) => {
-            waitUntilElementExists('[data-view-heading] [role="presentation"] [role="row"]').then(() => {
-                var calendarGridRows = document.querySelectorAll(
-                    '[data-view-heading] [role="presentation"] [role="row"]',
-                );
-                this.debug && console.log('calendarGridRows:', calendarGridRows);
-                resolve(calendarGridRows);
-            });
-        });
-    }
-
-    checkToExit(condition, reject, message) {
-        this.debug && console.info('checkToExit');
-
-        if (condition) {
-            this.debug && console.warn(message);
-            reject();
-            return true;
-        }
-
-        return false;
-    }
-
-    moveEvents(moveFromDate, minMoveToDate, maxMoveToDate) {
-        return new Promise((resolve, reject) => {
-            // Find row containing both min day and max day. Check top to bottom.
-            this.debug && console.group('moveEvents');
-            this.debug && console.log('moveFromDate: %s', moveFromDate);
-            this.debug && console.log('minMoveToDate: %s', minMoveToDate);
-            this.debug && console.log('maxMoveToDate: %s', maxMoveToDate);
-
-            var moveFromDateFindString =
-                ', ' +
-                new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
-                    moveFromDate,
-                );
-            this.debug && console.log('moveFromDateFindString: "%s"', moveFromDateFindString);
-
-            var minMoveToDateFindString =
-                ', ' +
-                new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
-                    minMoveToDate,
-                );
-            this.debug && console.log('minMoveToDateFindString: "%s"', minMoveToDateFindString);
-
-            var maxMoveToDateFindString =
-                ', ' +
-                new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
-                    maxMoveToDate,
-                );
-            this.debug && console.log('maxMoveToDateFindString: "%s"', maxMoveToDateFindString);
-
-            var moveEvent = () => {
-                this.debug && console.log('moveEvent');
-
-                if (this.checkToExit(this.cleaningUpEventsCanceled, reject, 'cleaning up events canceled')) {
-                    this.cleaningUpEventsCanceled = false;
-                    return;
-                }
-
-                this.waitUntilCalendarGridRows().then((calendarGridRows) => {
-                    var moveFromDateCell = this.findCellByDateStringEnding(calendarGridRows, moveFromDateFindString);
-                    this.debug && console.log('moveFromDateCell:', moveFromDateCell);
-                    if (!moveFromDateCell) {
-                        this.debug &&
-                            console.warn('move from date cell not found. looked for "%s"', moveFromDateFindString);
-                        resolve();
-                        return;
-                    }
-                    this.updateSourceCell(moveFromDateCell);
-
-                    var firstCellWithMinEvents = this.findCellWithMinEvents(
-                        calendarGridRows,
-                        minMoveToDateFindString,
-                        maxMoveToDateFindString,
-                    );
-                    this.debug && console.log('firstCellWithMinEvents:', firstCellWithMinEvents);
-                    this.updateDestinationCell(firstCellWithMinEvents);
-
-                    var moveToDate = this.getCellDate(firstCellWithMinEvents);
-                    this.debug && console.log('moving from "%s"', moveFromDate);
-                    this.debug && console.log('moving to "%s"', moveToDate);
-                    this.debug &&
-                        console.log(
-                            'moving events from this cell',
-                            moveFromDateCell,
-                            'to this cell',
-                            firstCellWithMinEvents,
-                        );
-
-                    // Click first event in cell so that the event popup
-                    // appears. Sometimes the event disappears (moves) so check
-                    // that it still exists.
-                    var sourceEvent = moveFromDateCell.querySelector('[data-eventid]');
-                    if (!sourceEvent) {
-                        this.debug && console.log('no events found on source cell:', moveFromDateCell);
-                        this.updateSourceCell();
-                        this.updateDestinationCell();
-                        resolve();
-                        return;
-                    }
-
-                    // Edit event date of first event in source cell.
-                    this.debug && console.log('clicking sourceEvent and waiting until edit event exists');
-                    this.debug && console.log('sourceEvent:', sourceEvent);
-
-                    // Click first calendar event in cell.
-                    var calendarEvent = moveFromDateCell.querySelector('[data-eventid]');
-                    this.debug && console.log('calendarEvent:', calendarEvent);
-                    if (!calendarEvent) {
-                        this.debug && console.log('no event found on source cell:', moveFromDateCell);
-                        resolve();
-                        return;
-                    }
-
-                    calendarEvent.click();
-                    this.debug && console.log('calendar event clicked');
-
-                    // Wait for the popup to appear with the "Edit event" button.
-                    doThingUntilTrue(() => {
-                        var editEventButton = document.querySelector('[aria-label="Edit event"]');
-                        this.debug && console.log('editEventButton:', editEventButton);
-                        if (!editEventButton) {
-                            this.debug && console.log('no edit event button found for calendar event:', calendarEvent);
-                            return false;
-                        } else {
-                            this.debug && console.log('edit event button found for calendar event:', calendarEvent);
-
-                            editEventButton.click();
-                            this.debug && console.log('edit event button clicked');
-
-                            return true;
-                        }
-                    }, 5)
-                        .then(() => this.waitUntilOnEventEditPage())
-                        .then(() => {
-                            this.debug && console.log('ready to update event date');
-
-                            var autoClickEditRecurringEventDialogOptionThisEvent = true;
-                            var autoClickAreYouSureChangesOnlyReflectedOnOwnCalendarOptionOk = true;
-
-                            this.moveEventToMoveToDate(moveToDate)
-                                .then(() => this.eventPageClickSaveButton())
-                                .then(() =>
-                                    this.waitUntilOnCustomWeekPage(
-                                        autoClickEditRecurringEventDialogOptionThisEvent,
-                                        autoClickAreYouSureChangesOnlyReflectedOnOwnCalendarOptionOk,
-                                    ),
-                                )
-                                .then(() => waitUntilEventHasMovedFromCell(sourceEvent, moveFromDateCell))
-                                .then(() => {
-                                    // Try to move next source event to destination.
-                                    setTimeout(moveEvent, 100);
-                                });
-                        });
-                });
-            };
-            moveEvent();
-
-            this.debug && console.groupEnd();
         });
     }
 
@@ -1369,12 +1051,6 @@ class GoogleCalendarWorkflow {
             return;
         }
 
-        if (this.cleaningUpEvents && character === 'Escape') {
-            this.debug && console.log('escape pressed. canceling');
-            this.cleaningUpEventsCanceled = true;
-            return;
-        }
-
         // Only track a sequence of keystrokes when numeric keys are pressed.
         if ('0123456789'.indexOf(character) !== -1) {
             const currentTime = Date.now();
@@ -1474,42 +1150,6 @@ class GoogleCalendarWorkflow {
             setTimeout(() => {
                 this.updateMoveToDate();
             }, 3000);
-
-            // Clean up calendar events.
-        } else if (character === 'f') {
-            this.debug && console.log('clean up calendar events');
-
-            // Allow key press to take action when the focus is an
-            // input that is a radio button.
-            // <input type="radio" />
-            if (
-                event.target.nodeName === 'INPUT' &&
-                event.target.hasAttribute('type') &&
-                event.target.getAttribute('type') === 'radio'
-            ) {
-                this.debug && console.log('inside radio input. ok');
-
-                // Ignore "f" key press when focus is inside an input element.
-                // <input />
-            } else if (event.target.nodeName === 'INPUT') {
-                this.debug && console.log('inside other input type:', event.target.nodeName);
-                return;
-            }
-
-            // Ignore "f" key press when focus is inside a textbox.
-            // <div role="textbox" ...></div>
-            if (event.target.getAttribute('role') === 'textbox') {
-                this.debug && console.log('inside textbox');
-                return;
-            }
-
-            // Ignore "f" key press when not on the custom week page.
-            if (!this.isOnCustomWeekPage()) {
-                this.debug && console.log('not on custom week page');
-                return;
-            }
-
-            this.cleanUpEvents();
 
             // Decrease selected event day.
         } else if (character === 'ArrowLeft' && this.getEventBubble()) {
@@ -2012,56 +1652,6 @@ class GoogleCalendarWorkflow {
                 this.currentDateNode.classList.add('_gcw-current-date');
             }
         }, 3000);
-    }
-
-    cleanUpEvents() {
-        // Move events from the current move-to date evenly across the previous
-        // week.
-        this.debug && console.info('cleanUpEvents');
-
-        if (this.cleaningUpEvents) {
-            this.debug && console.warn('already cleaning up events');
-            return;
-        }
-
-        this.spinner.show();
-
-        var currentMoveToDate = this.getCurrentMoveToDate();
-        if (currentMoveToDate === '') {
-            this.debug && console.warn('move to date empty');
-            alert('Error: Move to date empty');
-            this.spinner.hide();
-            return;
-        }
-
-        this.cleaningUpEvents = true;
-
-        var moveFromDate = new Date(currentMoveToDate + ' 00:00:00');
-        this.debug && console.log('moveFromDate:', moveFromDate);
-
-        var maxMoveToDate = new Date(currentMoveToDate + ' 00:00:00');
-        maxMoveToDate.setDate(maxMoveToDate.getDate() - 7);
-        this.debug && console.log('maxMoveToDate:', maxMoveToDate);
-
-        var minMoveToDate = new Date(currentMoveToDate + ' 00:00:00');
-        minMoveToDate.setDate(minMoveToDate.getDate() - (7 + 6));
-        this.debug && console.log('minMoveToDate:', minMoveToDate);
-
-        this.moveEvents(moveFromDate, minMoveToDate, maxMoveToDate).then(() => {
-            this.spinner.hide();
-            this.cleaningUpEvents = false;
-        });
-    }
-
-    addSpinner() {
-        this.debug && console.info('addSpinner');
-        var spinner = new Spinner({
-            'env': this.env,
-        });
-        if (this.env === PROD_ENV) {
-            document.body.appendChild(spinner.spinnerNode);
-        }
-        return spinner;
     }
 
     addOneDayToDate(dateObj) {
