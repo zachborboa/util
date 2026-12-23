@@ -5,7 +5,8 @@ Always-on base extension.
 - Auto-pin Gmail and Google Calendar tabs.
 - Open chosen links in a background tab on a plain click, as Cmd(⌘) + click would, so focus stays on the page; each site's rule file names the links, which show a trailing open-in-new-tab icon and the alias cursor.
 - Make Gmail suck less: restore the older, denser styling, show email bodies in a fixed-width font, and hide nags and AI Overview.
-- Collapse Gmail's custom sidebar labels that have no unread mail, and point each label's link at its unread messages.
+- Collapse Gmail's custom sidebar labels that have no unread mail, and point each label's link at its unread inbox messages.
+- Open a Gmail label view, such as a click on a row's label chip, as that label's inbox search.
 - Add a sticky bar above the Gmail inbox with a button per label (merged, approved, jira, github) that picks rows carrying it.
   - Open a Gmail search for a label's inbox rows with its Search button, skipping the same labels its select button skips.
   - Pick which label buttons this machine shows from the extension's options page; the choice stays on this machine.

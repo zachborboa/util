@@ -29,18 +29,19 @@
                 subLabel.classList.remove('_has-unread-messages');
             }
 
-            // Add "is:unread" filter to sublabels.
+            // Add "is:unread" and "in:inbox" filters to sublabels.
             if (!subLabel.classList.contains('_link-updated')) {
                 // Change link
                 //   from: https://mail.google.com/mail/u/0/#label/GoogleGroups%2Fhomeowners%40
-                //   to:   https://mail.google.com/mail/u/0/#search/label%3Agooglegroups-homeowners%40+is%3Aunread
+                //   to:   https://mail.google.com/mail/u/0/#search/label%3Agooglegroups-homeowners%40+is%3Aunread+in%3Ainbox
                 var anchor = subLabel.querySelector('a');
                 DEBUG && console.log(EXT_LOG_PREFIX + 'anchor:', anchor);
 
                 var groupLabel = anchor.href.match(/#label\/(.*)/)[1]; // "GoogleGroups/financial-planning@"
                 DEBUG && console.log(EXT_LOG_PREFIX + 'groupLabel:', groupLabel);
 
-                let newLink = '#search/label%3A' + groupLabel.toLowerCase().replace('/', '-') + '%20is%3Aunread';
+                let newLink =
+                    '#search/label%3A' + groupLabel.toLowerCase().replace('/', '-') + '%20is%3Aunread%20in%3Ainbox';
                 DEBUG && console.log(EXT_LOG_PREFIX + 'newLink:', newLink);
                 anchor.href = newLink;
 

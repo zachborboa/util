@@ -28,6 +28,14 @@
     },
     {
       "js": [
+        "gmail/label_inbox_scope/content_script.js"
+      ],
+      "matches": [
+        "https://mail.google.com/mail/*"
+      ]
+    },
+    {
+      "js": [
         "gmail/triage_select/storage_keys.js",
         "gmail/triage_select/content_script.js"
       ],
