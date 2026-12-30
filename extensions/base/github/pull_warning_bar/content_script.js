@@ -64,6 +64,8 @@ function updateWarningBar(warningId, warningText, isShown) {
     if (isShown) {
         if (warning === null) {
             addWarningBar(warningId, warningText);
+        } else if (warning.textContent !== warningText) {
+            warning.textContent = warningText;
         }
     } else if (warning !== null) {
         warning.remove();
