@@ -4,6 +4,8 @@ const DEBUG = true;
 
 const PROD_ENV = 'PROD';
 
+const CURRENT_DATE_SELECTOR = '.F262Ye';
+
 class GoogleCalendarWorkflow {
     editEventTimeout = -1;
 
@@ -1093,13 +1095,17 @@ class GoogleCalendarWorkflow {
         }
 
         setInterval(() => {
-            var currentDateNode = document.querySelector('.F262Ye');
-            if (currentDateNode && currentDateNode !== this.currentDateNode) {
-                this.currentDateNode && this.currentDateNode.classList.remove('_gcw-current-date');
-                this.currentDateNode = currentDateNode.parentNode;
-                this.currentDateNode.classList.add('_gcw-current-date');
-            }
+            this.highlightCurrentDate();
         }, 3000);
+    }
+
+    highlightCurrentDate() {
+        var currentDateNode = document.querySelector(CURRENT_DATE_SELECTOR);
+        if (currentDateNode && currentDateNode !== this.currentDateNode) {
+            this.currentDateNode && this.currentDateNode.classList.remove('_gcw-current-date');
+            this.currentDateNode = currentDateNode.parentNode;
+            this.currentDateNode.classList.add('_gcw-current-date');
+        }
     }
 
     addOneDayToDate(dateObj) {
