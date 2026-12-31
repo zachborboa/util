@@ -1094,6 +1094,12 @@ class GoogleCalendarWorkflow {
             return;
         }
 
+        // Highlight as soon as the calendar renders. Give up eventually, since the page may open on dates without today.
+        waitUntilElementExists(CURRENT_DATE_SELECTOR, document, 15000).then(() => {
+            this.highlightCurrentDate();
+        });
+
+        // Keep checking, since paging the calendar replaces the highlighted cell.
         setInterval(() => {
             this.highlightCurrentDate();
         }, 3000);
